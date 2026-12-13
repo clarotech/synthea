@@ -25,7 +25,7 @@ public class C19Vaccine {
   private static SyncedEnumeratedDistro<EUASet> shotSelector;
 
   private String display;
-  private String cvx;
+  private String dmdCode;
   private boolean twoDose;
   private double usagePercentage;
   private long timeBetweenDoses;
@@ -47,16 +47,19 @@ public class C19Vaccine {
    */
   public static void initialize() {
     EUAs.put(EUASet.PFIZER,
-        new C19Vaccine("COVID-19, mRNA, LNP-S, PF, 30 mcg/0.3 mL dose",
-            "208", true, 0.531,
+        new C19Vaccine("Comirnaty COVID-19 mRNA Vaccine 30micrograms/0.3ml dose concentrate "
+            + "for dispersion for injection multidose vials (Pfizer Ltd)",
+            "39115611000001103", true, 0.531,
             Utilities.convertTime("days", 21)));
     EUAs.put(EUASet.MODERNA,
-        new C19Vaccine("COVID-19, mRNA, LNP-S, PF, 100 mcg/0.5mL dose or 50 mcg/0.25mL dose",
-            "207", true, 0.398,
+        new C19Vaccine("Spikevax COVID-19 mRNA (nucleoside modified) Vaccine 0.1mg/0.5ml dose "
+            + "dispersion for injection multidose vials (Moderna, Inc)",
+            "39326911000001101", true, 0.398,
             Utilities.convertTime("days", 28)));
     EUAs.put(EUASet.JANSSEN,
-        new C19Vaccine("COVID-19 vaccine, vector-nr, rS-Ad26, PF, 0.5 mL",
-            "212", false, 0.071, 0));
+        new C19Vaccine("COVID-19 Vaccine Janssen (Ad26.COV2-S [recombinant]) 0.5ml dose "
+            + "suspension for injection multidose vials (Janssen-Cilag Ltd)",
+            "39230211000001104", false, 0.071, 0));
 
     List<Pair<EUASet, Double>> pmf = EUAs.entrySet().stream()
         .map(entry -> new Pair<>(entry.getKey(), entry.getValue().getUsagePercentage()))
@@ -80,16 +83,16 @@ public class C19Vaccine {
   /**
    * Create an instance of a COVID-19 Vaccine by supplying information on it.
    * @param display The display text for the vaccine
-   * @param cvx The CVX code for the vaccine
+   * @param dmdCode The dm+d code for the vaccine
    * @param twoDose Should be true if the vaccine requires two doses
    * @param usagePercentage What percentage of Americans have received this vaccine
    * @param timeBetweenDoses For two dose vaccines, milliseconds between doses. 0 for one dose
    *                         vaccines.
    */
-  public C19Vaccine(String display, String cvx, boolean twoDose, double usagePercentage,
+  public C19Vaccine(String display, String dmdCode, boolean twoDose, double usagePercentage,
                     long timeBetweenDoses) {
     this.display = display;
-    this.cvx = cvx;
+    this.dmdCode = dmdCode;
     this.twoDose = twoDose;
     this.usagePercentage = usagePercentage;
     this.timeBetweenDoses = timeBetweenDoses;
@@ -114,21 +117,21 @@ public class C19Vaccine {
   }
 
   /**
-   * Get the CVX code for the vaccine.
+   * Get the dm+d code for the vaccine.
    *
-   * @return The CVX code as a string.
+   * @return The dm+d code as a string.
    */
-  public String getCvx() {
-    return cvx;
+  public String getDmdCode() {
+    return dmdCode;
   }
 
   /**
-   * Set the CVX code for the vaccine.
+   * Set the dm+d code for the vaccine.
    *
-   * @param cvx The CVX code to set.
+   * @param dmdCode The dm+d code to set.
    */
-  public void setCvx(String cvx) {
-    this.cvx = cvx;
+  public void setDmdCode(String dmdCode) {
+    this.dmdCode = dmdCode;
   }
 
   /**

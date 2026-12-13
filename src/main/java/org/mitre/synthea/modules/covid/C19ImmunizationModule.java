@@ -264,8 +264,8 @@ public class C19ImmunizationModule extends Module {
     HealthRecord.Immunization immunization = person.record.immunization(time, "COVID19");
     immunization.series = series;
     C19Vaccine vaccine = C19Vaccine.EUAs.get(person.attributes.get(C19_VACCINE));
-    HealthRecord.Code immCode = new HealthRecord.Code("http://hl7.org/fhir/sid/cvx",
-        vaccine.getCvx(), vaccine.getDisplay());
+    HealthRecord.Code immCode = new HealthRecord.Code("https://dmd.nhs.uk",
+        vaccine.getDmdCode(), vaccine.getDisplay());
     immunization.codes.add(immCode);
     immunization.immProcedure = new HealthRecord.Code("http://snomed.info/sct", "1156257007",
         "Administration of SARS-CoV-2 vaccine");

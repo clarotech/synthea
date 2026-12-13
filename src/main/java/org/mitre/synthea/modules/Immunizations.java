@@ -5,11 +5,12 @@ import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.mitre.synthea.helpers.Attributes;
@@ -27,7 +28,17 @@ import org.mitre.synthea.world.concepts.HealthRecord.Code;
  * -- but in most cases they do line up. This module also assumes perfect doctors and compliant
  * patients. Every patient eventually receives every recommended immunization (unless they die
  * first). This module also does not implement any deviations or contraindications based on patient
- * conditions. For now, we've avoided specific brand names, preferring the general CVX codes.
+ * conditions.
+ *
+ * <p>Each entry in immunization_schedule.json has a vaccine {@code code} (dm+d), an optional
+ * SNOMED {@code procedure}, the {@code at_months} ages for each dose, an optional
+ * {@code first_available} year, an optional {@code sex} ("M" or "F"; "any" or absent means
+ * everyone) and an optional {@code max_age_months}, past which no catch-up doses are given.
+ * An entry can also have {@code changes}: a list of overrides, each with a
+ * {@code from} year, that apply from that year onwards in order. A change can swap the product
+ * or procedure, change the ages, restrict or lift the sex, or stop the vaccine with an empty
+ * {@code at_months}. A change with a {@code born_from} year applies only to people born in or
+ * after that year. Doses given before a change still count towards the course.</p>
  */
 public class Immunizations {
   /**
@@ -74,18 +85,82 @@ public class Immunizations {
         List<Long> history = immunizationsGiven.get(immunization);
         history.add(time);
         HealthRecord.Immunization entry = person.record.immunization(time, immunization);
-        Map code = (Map) immunizationSchedule.get(immunization).get("code");
-        HealthRecord.Code immCode = new HealthRecord.Code(code.get("system").toString(),
-            code.get("code").toString(), code.get("display").toString());
-        entry.codes.add(immCode);
-        Map procedure = (Map) immunizationSchedule.get(immunization).get("procedure");
+        Map schedule = scheduleAt(immunization, person, time);
+        entry.codes.add(toCode((Map) schedule.get("code")));
+        Map procedure = (Map) schedule.get("procedure");
         if (procedure != null) {
-          entry.immProcedure = new HealthRecord.Code(procedure.get("system").toString(),
-              procedure.get("code").toString(), procedure.get("display").toString());
+          entry.immProcedure = toCode(procedure);
         }
         entry.series = series;
       }
     }
+  }
+
+  @SuppressWarnings("rawtypes")
+  private static Code toCode(Map code) {
+    return new Code(code.get("system").toString(), code.get("code").toString(),
+        code.get("display").toString());
+  }
+
+  /**
+   * Every version of a schedule entry: the entry itself, then the entry with each of its
+   * {@code changes} applied cumulatively, in order.
+   *
+   * @param immunization the schedule key
+   * @return the versions; each has a "from" year (the first has its first_available year)
+   */
+  @SuppressWarnings("rawtypes")
+  private static List<Map> scheduleVersions(String immunization) {
+    return SCHEDULE_VERSIONS.computeIfAbsent(immunization, Immunizations::buildScheduleVersions);
+  }
+
+  @SuppressWarnings("rawtypes")
+  private static final Map<String, List<Map>> SCHEDULE_VERSIONS = new ConcurrentHashMap<>();
+
+  @SuppressWarnings({ "rawtypes", "unchecked" })
+  private static List<Map> buildScheduleVersions(String immunization) {
+    Map base = new HashMap(immunizationSchedule.get(immunization));
+    List<Map> changes = (List<Map>) base.remove("changes");
+    base.put("from", base.getOrDefault("first_available", 1900.0));
+    List<Map> versions = new ArrayList<>();
+    versions.add(base);
+    if (changes != null) {
+      Map current = base;
+      for (Map change : changes) {
+        current = new HashMap(current);
+        current.remove("born_from"); // applies only to the change that sets it
+        current.putAll(change);
+        versions.add(current);
+      }
+    }
+    return versions;
+  }
+
+  /**
+   * The schedule entry as it stood for this person at the given time, with any {@code changes}
+   * up to then applied. A change with a {@code born_from} year applies only to people born in
+   * or after that year, so it doesn't trigger catch-up doses for older children.
+   *
+   * @param immunization the schedule key
+   * @param person the person
+   * @param time the simulation time
+   * @return the entry
+   */
+  @SuppressWarnings("rawtypes")
+  static Map scheduleAt(String immunization, Person person, long time) {
+    long birthdate = (long) person.attributes.get(Person.BIRTHDATE);
+    Map result = null;
+    for (Map version : scheduleVersions(immunization)) {
+      int from = ((Number) version.get("from")).intValue();
+      Number bornFrom = (Number) version.get("born_from");
+      boolean applies = time >= Utilities.convertCalendarYearsToTime(from)
+          && (bornFrom == null
+              || birthdate >= Utilities.convertCalendarYearsToTime(bornFrom.intValue()));
+      if (result == null || applies) {
+        result = version;
+      }
+    }
+    return result;
   }
 
   /**
@@ -115,8 +190,21 @@ public class Immunizations {
     // Don't administer if the immunization wasn't historically available at the date of the
     // encounter
     Map schedule = immunizationSchedule.get(immunization);
-    Double firstAvailable = (Double) schedule.getOrDefault("first_available", 1900);
+    Number firstAvailable = (Number) schedule.getOrDefault("first_available", 1900);
     if (time < Utilities.convertCalendarYearsToTime(firstAvailable.intValue())) {
+      return -1;
+    }
+    schedule = scheduleAt(immunization, person, time);
+
+    // Don't administer if the vaccine is only for one sex and this person isn't that sex
+    Object sex = schedule.get("sex");
+    if (sex != null && !"any".equals(sex) && !sex.equals(person.attributes.get(Person.GENDER))) {
+      return -1;
+    }
+
+    // Don't administer once the person is past the programme's upper age limit
+    Number maxAge = (Number) schedule.get("max_age_months");
+    if (maxAge != null && ageInMonths > maxAge.intValue()) {
       return -1;
     }
 
@@ -173,21 +261,15 @@ public class Immunizations {
    */
   @SuppressWarnings("rawtypes")
   public static Collection<Code> getAllCodes() {
-    List<Map> rawCodes = (List<Map>) immunizationSchedule.values()
-        .stream().flatMap(m -> Stream.of((Map) m.get("code"), (Map) m.get("procedure")))
-        .filter(Objects::nonNull).collect(Collectors.toList());
-
-    List<Code> convertedCodes = new ArrayList<Code>(rawCodes.size());
-
-    for (Map m : rawCodes) {
-      Code immCode = new Code(m.get("system").toString(),
-                              m.get("code").toString(),
-                              m.get("display").toString());
-
-      convertedCodes.add(immCode);
+    Map<String, Code> codes = new LinkedHashMap<>();
+    for (String immunization : immunizationSchedule.keySet()) {
+      for (Map version : scheduleVersions(immunization)) {
+        Stream.of((Map) version.get("code"), (Map) version.get("procedure"))
+            .filter(Objects::nonNull).map(Immunizations::toCode)
+            .forEach(c -> codes.putIfAbsent(c.system + "|" + c.code, c));
+      }
     }
-
-    return convertedCodes;
+    return new ArrayList<>(codes.values());
   }
 
   /**
@@ -197,14 +279,16 @@ public class Immunizations {
    */
   @SuppressWarnings("rawtypes")
   public static int getMaximumDoses(String code) {
+    int max = 0;
     for (String immunization : immunizationSchedule.keySet()) {
-      Map icode = (Map) immunizationSchedule.get(immunization).get("code");
-      if (icode.get("code").equals(code)) {
-        List doses = (List) immunizationSchedule.get(immunization).get("at_months");
-        return doses.size();
+      for (Map version : scheduleVersions(immunization)) {
+        Map icode = (Map) version.get("code");
+        if (icode.get("code").equals(code)) {
+          max = Math.max(max, ((List) version.get("at_months")).size());
+        }
       }
     }
-    return 1;
+    return max > 0 ? max : 1;
   }
 
   /**

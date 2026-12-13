@@ -8,8 +8,8 @@ public class ImmunizationsTest {
 
   @Test
   public void testMaximumDoses() {
-    // "52" is the Hep A Adult vaccine. It requires two doses.
-    int doses = Immunizations.getMaximumDoses("52");
+    // Shingrix is given as two doses.
+    int doses = Immunizations.getMaximumDoses("39655511000001105");
     assertEquals(2, doses);
   }
 
