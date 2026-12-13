@@ -93,6 +93,35 @@ Some settings can be changed in `./src/main/resources/synthea.properties`.
 
 Synthea<sup>TM</sup> will output patient records in FHIR format in `./output`.
 
+### Validate the UK Core output
+
+`validate_ukcore.bat` (Windows) and `validate_ukcore.sh` (macOS/Linux) check the files
+in `output/fhir-ukc` against UK Core with the official
+[HL7 FHIR Validator](https://confluence.hl7.org/spaces/FHIR/pages/35718580/Using+the+FHIR+Validator).
+They're separate from `run.bat`, so run them after generating patients:
+
+```
+run.bat -p 10 -s 42
+validate_ukcore.bat               # full check, including SNOMED CT / dm+d codes
+validate_ukcore.bat --no-tx       # structure and profiles only: faster, no terminology server
+validate_ukcore.bat --help        # all options
+```
+
+- Needs Java 11+ and internet access. The first run downloads `validator_cli.jar` to
+  `lib/validator/` (git-ignored) and the UK Core package to the FHIR package cache
+  (`~/.fhir/packages`). Use `--update` to fetch the latest validator.
+- The default package is `fhir.r4.ukcore.stu2#2.0.1`. Pick another with `--ig`, for
+  example `--ig fhir.r4.ukcore.stu3.currentbuild`.
+- Resources are checked against the profiles in their `meta.profile` (plus the base
+  FHIR R4 spec). Resources that still declare US Core profiles are checked against
+  US Core, not UK Core, until the exporter is changed (see `todo.md`).
+- Terminology checks use the UK edition of SNOMED CT on tx.fhir.org (`--sct uk`).
+- Reports go to `output/validation/`: `ukcore-report.html` to read, and
+  `ukcore-results.json` (OperationOutcomes) for tools. `run.bat` deletes them with the
+  rest of `output/`, so use `--report-dir` to keep them.
+- Exit code 0 means no errors (warnings and hints are allowed), 1 means validation
+  errors, 2 means a setup problem such as no Java or no network. You can use this in CI.
+
 ### Synthea<sup>TM</sup> GraphViz
 Generate graphical visualizations of Synthea<sup>TM</sup> rules and modules.
 ```

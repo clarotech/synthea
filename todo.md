@@ -78,6 +78,12 @@ Follow-up items raised while localising Synthea to England
 - [ ] Immunization `vaccineCode` uses `CVX_URI` (US CDC vaccine codes). UK Core
   expects SNOMED CT / dm+d vaccine codes, so the resources won't validate against
   the UK Core profile. Map the vaccines to SNOMED CT.
+- [ ] Most resources other than Patient, Encounter, Procedure, Immunization and
+  Organization still declare US Core profiles in `meta.profile` (Condition,
+  Observation, AllergyIntolerance, Medication, MedicationRequest, DiagnosticReport,
+  DocumentReference, Location, PractitionerRole, Device, CarePlan, CareTeam, Goal).
+  `validate_ukcore.bat` checks them against US Core, not UK Core. Switch them to the
+  matching `UKCore-*` profiles where one exists.
 
 ## Code and config tidy-up
 
@@ -91,6 +97,9 @@ Follow-up items raised while localising Synthea to England
   (e.g. "748 Price Underpass Suite 3").
 
 ## Tooling
+
+- [x] `validate_ukcore.bat` / `validate_ukcore.sh` validate `output/fhir-ukc` against UK
+  Core with the HL7 FHIR Validator (documented in the README).
 
 - [x] Add the generator scripts (`make_uk_demographics.py`, `make_uk_zipcodes.py`,
   `make_uk_providers.py`) to the repo: now in `scripts/uk/`, documented in `CLAUDE.md`.
