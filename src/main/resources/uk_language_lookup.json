@@ -1,8 +1,8 @@
 {
   "english": {
-    "code": "en-US",
+    "code": "en-GB",
     "system": "urn:ietf:bcp:47",
-    "display": "English (United States)"
+    "display": "English (United Kingdom)"
   },
   "english_uk": {
     "code": "en-GB",

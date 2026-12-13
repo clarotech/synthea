@@ -85,6 +85,19 @@ Follow-up items raised while localising Synthea to England
   `validate_ukcore.bat` checks them against US Core, not UK Core. Switch them to the
   matching `UKCore-*` profiles where one exists.
 
+- [x] `Patient` validates against `UKCore-Patient` with no errors (checked on 300
+  patients with the HL7 validator and in `FHIRR4UkcExporterTest`).
+- [x] NHS numbers have a valid Modulus 11 check digit (the weights were 11..3, so about
+  90% were invalid) and come from the person's seeded RNG.
+- [ ] `Patient.communication` still uses the US language distribution
+  (`Demographics.languageFromRaceAndEthnicity`), e.g. Hawaiian. Replace with Census 2021
+  main-language figures.
+- [ ] `Patient.address.state` is `ENG`. UK addresses normally leave `state` empty and use
+  `district` for the county.
+- [ ] Consider `Patient.generalPractitioner` (registered GP practice), which UK systems
+  expect even though UK Core doesn't require it.
+- [ ] Organization/Practitioner telecoms in `FhirR4Ukc.java` are still `(555) 555-5555`.
+
 ## Code and config tidy-up
 
 - [ ] `Location.java:343` – the comment still says it falls back to "some random US
