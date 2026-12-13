@@ -18,7 +18,6 @@ import org.hl7.fhir.r4.model.Bundle.HTTPVerb;
 import org.hl7.fhir.r4.model.CarePlan.*;
 import org.hl7.fhir.r4.model.CareTeam.CareTeamParticipantComponent;
 import org.hl7.fhir.r4.model.CareTeam.CareTeamStatus;
-import org.hl7.fhir.r4.model.Claim.*;
 import org.hl7.fhir.r4.model.ContactPoint.ContactPointSystem;
 import org.hl7.fhir.r4.model.ContactPoint.ContactPointUse;
 import org.hl7.fhir.r4.model.Device;
@@ -69,9 +68,7 @@ import org.mitre.synthea.identity.Entity;
 import org.mitre.synthea.world.agents.Clinician;
 import org.mitre.synthea.world.agents.Person;
 import org.mitre.synthea.world.agents.Provider;
-import org.mitre.synthea.world.concepts.Claim;
 import org.mitre.synthea.world.concepts.ClinicianSpecialty;
-import org.mitre.synthea.world.concepts.Costs;
 import org.mitre.synthea.world.concepts.HealthRecord;
 import org.mitre.synthea.world.concepts.HealthRecord.*;
 import org.mitre.synthea.world.concepts.HealthRecord.CarePlan;
@@ -870,208 +867,6 @@ public class FhirR4Ukc {
   }
 
   /**
-   * Create an entry for the given Claim, which references a Medication.
-   *
-   * @param person                    The person being prescribed medication
-   * @param personEntry               Entry for the person
-   * @param bundle                    The Bundle to add to
-   * @param encounterEntry            The current Encounter
-   * @param encounter                 The Encounter
-   * @param claim                     the Claim object
-   * @param medicationEntry           The medication Entry
-   * @param medicationCodeableConcept The medication CodeableConcept
-   * @return the added Entry
-   */
-  private static BundleEntryComponent medicationClaim(
-      Person person, BundleEntryComponent personEntry,
-      Bundle bundle, BundleEntryComponent encounterEntry,
-      Encounter encounter, Claim claim,
-      BundleEntryComponent medicationEntry, CodeableConcept medicationCodeableConcept) {
-
-    org.hl7.fhir.r4.model.Claim claimResource = new org.hl7.fhir.r4.model.Claim();
-    org.hl7.fhir.r4.model.Encounter encounterResource =
-        (org.hl7.fhir.r4.model.Encounter) encounterEntry.getResource();
-
-    claimResource.setStatus(ClaimStatus.ACTIVE);
-    CodeableConcept type = new CodeableConcept();
-    type.getCodingFirstRep()
-        .setSystem("http://terminology.hl7.org/CodeSystem/claim-type")
-        .setCode("pharmacy");
-    claimResource.setType(type);
-    claimResource.setUse(org.hl7.fhir.r4.model.Claim.Use.CLAIM);
-
-    // Get the insurance info at the time that the encounter occurred.
-    InsuranceComponent insuranceComponent = new InsuranceComponent();
-    insuranceComponent.setSequence(1);
-    insuranceComponent.setFocal(true);
-    insuranceComponent.setCoverage(new Reference().setDisplay(claim.getPayer().getName()));
-    claimResource.addInsurance(insuranceComponent);
-
-    // duration of encounter
-    claimResource.setBillablePeriod(encounterResource.getPeriod());
-    claimResource.setCreated(encounterResource.getPeriod().getEnd());
-
-    claimResource.setPatient(new Reference(personEntry.getFullUrl()));
-    claimResource.setProvider(encounterResource.getServiceProvider());
-
-    // set the required priority
-    CodeableConcept priority = new CodeableConcept();
-    priority.getCodingFirstRep()
-        .setSystem("http://terminology.hl7.org/CodeSystem/processpriority")
-        .setCode("normal");
-    claimResource.setPriority(priority);
-
-    // add item for medication
-    claimResource.addItem(new ItemComponent(new PositiveIntType(1),
-        medicationCodeableConcept)
-        .addEncounter(new Reference(encounterEntry.getFullUrl())));
-
-    // add prescription.
-    claimResource.setPrescription(new Reference(medicationEntry.getFullUrl()));
-
-    Money moneyResource = new Money();
-    moneyResource.setValue(claim.getTotalClaimCost());
-    moneyResource.setCurrency("USD");
-    claimResource.setTotal(moneyResource);
-
-    BundleEntryComponent medicationClaimEntry =
-        newEntry(bundle, claimResource, claim.uuid.toString());
-
-    return medicationClaimEntry;
-  }
-
-  /**
-   * Create an entry for the given Claim, associated to an Encounter.
-   *
-   * @param person         The patient having the encounter.
-   * @param personEntry    Entry for the person
-   * @param bundle         The Bundle to add to
-   * @param encounterEntry Entry for the Encounter
-   * @param encounter      The health record encounter
-   * @return the added Entry
-   */
-  private static BundleEntryComponent encounterClaim(
-      Person person, BundleEntryComponent personEntry,
-      Bundle bundle, BundleEntryComponent encounterEntry, Encounter encounter) {
-    org.hl7.fhir.r4.model.Claim claimResource = new org.hl7.fhir.r4.model.Claim();
-    org.hl7.fhir.r4.model.Encounter encounterResource =
-        (org.hl7.fhir.r4.model.Encounter) encounterEntry.getResource();
-    claimResource.setStatus(ClaimStatus.ACTIVE);
-    CodeableConcept type = new CodeableConcept();
-    type.getCodingFirstRep().setSystem("http://terminology.hl7.org/CodeSystem/claim-type");
-    EncounterType encType = EncounterType.fromString(encounter.type);
-    if (encType.code().equals(EncounterType.OUTPATIENT.code())) {
-      type.getCodingFirstRep().setCode("professional");
-    } else {
-      type.getCodingFirstRep().setCode("institutional");
-    }
-    claimResource.setType(type);
-    claimResource.setUse(org.hl7.fhir.r4.model.Claim.Use.CLAIM);
-
-    InsuranceComponent insuranceComponent = new InsuranceComponent();
-    insuranceComponent.setSequence(1);
-    insuranceComponent.setFocal(true);
-    insuranceComponent.setCoverage(new Reference()
-        .setDisplay(encounter.claim.getPayer().getName()));
-    claimResource.addInsurance(insuranceComponent);
-
-    // duration of encounter
-    claimResource.setBillablePeriod(encounterResource.getPeriod());
-    claimResource.setCreated(encounterResource.getPeriod().getEnd());
-
-    claimResource.setPatient(new Reference()
-        .setReference(personEntry.getFullUrl())
-        .setDisplay((String) person.attributes.get(Person.NAME)));
-    claimResource.setProvider(encounterResource.getServiceProvider());
-    if (USE_US_CORE_IG) {
-      claimResource.setFacility(encounterResource.getLocationFirstRep().getLocation());
-    }
-
-    // set the required priority
-    CodeableConcept priority = new CodeableConcept();
-    priority.getCodingFirstRep()
-        .setSystem("http://terminology.hl7.org/CodeSystem/processpriority")
-        .setCode("normal");
-    claimResource.setPriority(priority);
-
-    // add item for encounter
-    claimResource.addItem(new ItemComponent(new PositiveIntType(1),
-        encounterResource.getTypeFirstRep())
-        .addEncounter(new Reference(encounterEntry.getFullUrl())));
-
-    int itemSequence = 2;
-    int conditionSequence = 1;
-    int procedureSequence = 1;
-    int informationSequence = 1;
-
-    for (Claim.ClaimEntry claimEntry : encounter.claim.items) {
-      HealthRecord.Entry item = claimEntry.entry;
-      if (Costs.hasCost(item)) {
-        // update claimItems list
-        Code primaryCode = item.codes.get(0);
-        String system = ExportHelper.getSystemURI(primaryCode.system);
-        ItemComponent claimItem = new ItemComponent(new PositiveIntType(itemSequence),
-            mapCodeToCodeableConcept(primaryCode, system));
-
-        // calculate the cost of the procedure
-        Money moneyResource = new Money();
-        moneyResource.setCurrency("USD");
-        moneyResource.setValue(item.getCost());
-        claimItem.setNet(moneyResource);
-        claimResource.addItem(claimItem);
-
-        if (item instanceof Procedure) {
-          Type procedureReference = new Reference(item.fullUrl);
-          ProcedureComponent claimProcedure = new ProcedureComponent(
-              new PositiveIntType(procedureSequence), procedureReference);
-          claimResource.addProcedure(claimProcedure);
-          claimItem.addProcedureSequence(procedureSequence);
-          procedureSequence++;
-        } else {
-          Reference informationReference = new Reference(item.fullUrl);
-          SupportingInformationComponent informationComponent =
-              new SupportingInformationComponent();
-          informationComponent.setSequence(informationSequence);
-          informationComponent.setValue(informationReference);
-          CodeableConcept category = new CodeableConcept();
-          category.getCodingFirstRep()
-              .setSystem("http://terminology.hl7.org/CodeSystem/claiminformationcategory")
-              .setCode("info");
-          informationComponent.setCategory(category);
-          claimResource.addSupportingInfo(informationComponent);
-          claimItem.addInformationSequence(informationSequence);
-          informationSequence++;
-        }
-      } else {
-        // assume it's a Condition, we don't have a Condition class specifically
-        // add diagnosisComponent to claim
-        Reference diagnosisReference = new Reference(item.fullUrl);
-        DiagnosisComponent diagnosisComponent =
-            new DiagnosisComponent(
-                new PositiveIntType(conditionSequence), diagnosisReference);
-        claimResource.addDiagnosis(diagnosisComponent);
-
-        // update claimItems with diagnosis
-        ItemComponent diagnosisItem =
-            new ItemComponent(new PositiveIntType(itemSequence),
-                mapCodeToCodeableConcept(item.codes.get(0), SNOMED_URI));
-        diagnosisItem.addDiagnosisSequence(conditionSequence);
-        claimResource.addItem(diagnosisItem);
-
-        conditionSequence++;
-      }
-      itemSequence++;
-    }
-
-    Money moneyResource = new Money();
-    moneyResource.setCurrency("USD");
-    moneyResource.setValue(encounter.claim.getTotalClaimCost());
-    claimResource.setTotal(moneyResource);
-
-    return newEntry(bundle, claimResource, encounter.claim.uuid.toString());
-  }
-
-  /**
    * Map the Condition into a FHIR Condition resource, and add it to the given Bundle.
    *
    * @param personEntry    The Entry for the Person
@@ -1227,7 +1022,7 @@ public class FhirR4Ukc {
     if (USE_US_CORE_IG) {
       Meta meta = new Meta();
       meta.addProfile(
-          "http://hl7.org/fhir/us/core/StructureDefinition/us-core-allergyintolerance");
+          "https://fhir.hl7.org.uk/StructureDefinition/UKCore-AllergyIntolerance");
       allergyResource.setMeta(meta);
     }
     BundleEntryComponent allergyEntry = newEntry(bundle, allergyResource, allergy.uuid.toString());
@@ -1842,12 +1637,6 @@ public class FhirR4Ukc {
 
     BundleEntryComponent medicationEntry =
         newEntry(bundle, medicationResource, medication.uuid.toString());
-
-    if (shouldExport(org.hl7.fhir.r4.model.Claim.class)) {
-      // create new claim for medication
-      medicationClaim(person, personEntry, bundle, encounterEntry, encounter,
-          medication.claim, medicationEntry, medicationCodeableConcept);
-    }
 
     // Create new administration for medication, if needed
     if (medication.administration && shouldExport(MedicationAdministration.class)) {
@@ -2662,7 +2451,7 @@ public class FhirR4Ukc {
     if (USE_US_CORE_IG) {
       Meta meta = new Meta();
       meta.addProfile(
-          "http://hl7.org/fhir/us/core/StructureDefinition/us-core-xxx");
+          "https://fhir.hl7.org.uk/StructureDefinition/UKCore-Practitioner");
       practitionerResource.setMeta(meta);
     }
 
@@ -2709,7 +2498,7 @@ public class FhirR4Ukc {
       PractitionerRole practitionerRole = new PractitionerRole();
       Meta meta = new Meta();
       meta.addProfile(
-          "http://hl7.org/fhir/us/core/StructureDefinition/us-core-practitionerrole");
+          "https://fhir.hl7.org.uk/StructureDefinition/UKCore-PractitionerRole");
       practitionerRole.setMeta(meta);
       practitionerRole.setPractitioner(new Reference()
           .setIdentifier(new Identifier()
