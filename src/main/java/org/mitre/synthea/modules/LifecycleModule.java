@@ -1031,7 +1031,8 @@ public final class LifecycleModule extends Module {
   protected static void death(Person person, long time) {
     if (ENABLE_DEATH_BY_NATURAL_CAUSES) {
       double roll = person.rand();
-      double likelihoodOfDeath = likelihoodOfDeath(person.ageInYears(time));
+      double likelihoodOfDeath = likelihoodOfDeath(person.ageInYears(time),
+          (String) person.attributes.get(Person.GENDER));
       if (roll < likelihoodOfDeath) {
         person.recordDeath(time, NATURAL_CAUSES);
       }
@@ -1050,37 +1051,46 @@ public final class LifecycleModule extends Module {
   }
 
   /**
-   * Function that determines the probability of death based on age.
-   * @param age the age of the person in years.
-   * @return the probability of death in the next year.
+   * Probability of dying before the next birthday, by single year of age 0-100, for males and
+   * females: qx from the ONS National Life Tables for England (see uk_life_table.csv and
+   * scripts/uk/make_uk_life_table.py).
    */
-  protected static double likelihoodOfDeath(int age) {
-    double yearlyRisk;
+  private static final double[][] LIFE_TABLE_QX = loadLifeTable();
 
-    if (age < 1) {
-      yearlyRisk = 508.1 / 100_000.0;
-    } else if (age >= 1 && age <= 4) {
-      yearlyRisk = 15.6 / 100_000.0;
-    } else if (age >= 5 && age <= 14) {
-      yearlyRisk = 10.6 / 100_000.0;
-    } else if (age >= 15 && age <= 24) {
-      yearlyRisk = 56.4 / 100_000.0;
-    } else if (age >= 25 && age <= 34) {
-      yearlyRisk = 74.7 / 100_000.0;
-    } else if (age >= 35 && age <= 44) {
-      yearlyRisk = 145.7 / 100_000.0;
-    } else if (age >= 45 && age <= 54) {
-      yearlyRisk = 326.5 / 100_000.0;
-    } else if (age >= 55 && age <= 64) {
-      yearlyRisk = 737.8 / 100_000.0;
-    } else if (age >= 65 && age <= 74) {
-      yearlyRisk = 1817.0 / 100_000.0;
-    } else if (age >= 75 && age <= 84) {
-      yearlyRisk = 4877.3 / 100_000.0;
-    } else if (age >= 85 && age <= 94) {
-      yearlyRisk = 13_499.4 / 100_000.0;
+  private static double[][] loadLifeTable() {
+    String filename = "uk_life_table.csv";
+    try {
+      List<LinkedHashMap<String, String>> rows = SimpleCSV.parse(Utilities.readResource(filename));
+      double[][] qx = new double[rows.size()][];
+      for (LinkedHashMap<String, String> row : rows) {
+        int age = Integer.parseInt(row.get("age"));
+        qx[age] = new double[] {Double.parseDouble(row.get("male_qx")),
+            Double.parseDouble(row.get("female_qx"))};
+      }
+      return qx;
+    } catch (Exception e) {
+      System.err.println("ERROR: unable to load csv: " + filename);
+      e.printStackTrace();
+      throw new ExceptionInInitializerError(e);
+    }
+  }
+
+  /**
+   * The probability of death in the next timestep, from the ONS life table for England.
+   * Ages past the end of the table use its last age.
+   * @param age the age of the person in years.
+   * @param gender "M" or "F"; anything else uses the average of the male and female rates.
+   * @return the probability of death in the next timestep.
+   */
+  protected static double likelihoodOfDeath(int age, String gender) {
+    double[] qx = LIFE_TABLE_QX[Math.min(Math.max(age, 0), LIFE_TABLE_QX.length - 1)];
+    double yearlyRisk;
+    if ("M".equals(gender)) {
+      yearlyRisk = qx[0];
+    } else if ("F".equals(gender)) {
+      yearlyRisk = qx[1];
     } else {
-      yearlyRisk = 50_000.0 / 100_000.0;
+      yearlyRisk = (qx[0] + qx[1]) / 2;
     }
 
     double oneYearInMs = TimeUnit.DAYS.toMillis(365);

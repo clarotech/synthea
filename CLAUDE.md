@@ -35,6 +35,7 @@ because each one reads the previous one's output:
 | `make_uk_zipcodes.py` | `geography/uk_zipcodes.csv` | One postcode district (outward code) and town-centre lat/lon per place. Fails if a place is missing from either list. |
 | `make_uk_providers.py` | `providers/uk_hospitals.csv`, `uk_gp_practices.csv`, `uk_urgent_care.csv` | 141 real NHS acute hospitals with A&E; synthetic GP practices (2 per place) and urgent treatment centres (1 per place) |
 | `make_uk_immunization_schedule.py` | `immunization_schedule.json` | UK routine immunisation programme with history: dm+d vaccine codes (AMPs where dm+d has one) and SNOMED vaccination procedures. Independent of the other scripts. |
+| `make_uk_life_table.py` | `uk_life_table.csv` | qx (probability of dying before the next birthday) by single year of age 0–100 for males and females, from the ONS National Life Tables for England. Takes the downloaded ONS `.xlsx`. Independent of the other scripts. |
 
 From the repo root (paths are relative to `src/main/resources`):
 
@@ -92,6 +93,9 @@ Conventions in the generated files:
   `LifecycleModule.java:102` reads it on every run. Don't delete it.
 - Visit types with no matching provider (nursing homes, home health) fall back to the
   nearest hospital (`generate.providers.default_to_hospital_on_failure = true`).
+- All modules except allergies (and what it needs) are disabled as `.xjson`, so none of the
+  disease modules can cause death. Deaths come only from `lifecycle.death_by_natural_causes`,
+  which uses the ONS life table in `uk_life_table.csv`.
 - The test suite is currently broken: most tests expect US (Massachusetts) data, and
   the US demographics, zipcodes and provider files have been removed. See `todo.md`.
 - Shell: Windows. In PowerShell, pass a commit message with `git commit -F <file>`;

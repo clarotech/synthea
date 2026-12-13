@@ -303,13 +303,13 @@ public class FhirR4Ukc {
 
     BundleEntryComponent personEntry = basicInfo(person, bundle, stopTime);
 
-    long latestTime = stopTime;
+    long deathTime = Long.MAX_VALUE;
     if (person.attributes.get(Person.DEATHDATE) != null) {
-      latestTime = Math.min(latestTime, (Long) person.attributes.get(Person.DEATHDATE));
+      deathTime = (Long) person.attributes.get(Person.DEATHDATE);
     }
 
     try {
-      exportEncounters(person, personEntry, bundle, latestTime);
+      exportEncounters(person, personEntry, bundle, stopTime, deathTime);
     } finally {
       TIME_OFFSET.remove();
     }
@@ -328,15 +328,18 @@ public class FhirR4Ukc {
    * <li>A weekday visit keeps its date. A weekend visit moves to a weekday within 3 days, but
    * only if no other encounter lies between, so encounters stay in order. Otherwise it keeps its
    * date.</li>
-   * <li>Nothing is moved past {@code latestTime}.</li>
+   * <li>Encounters before the patient's death are not moved past it or past {@code stopTime}.
+   * Encounters after the death (such as death certification) are not moved before it.</li>
    * </ul>
    * Slots are chosen from the encounter times, so the same seed always gives the same output.
    *
    * @param encounters the patient's encounters, in time order
-   * @param latestTime no encounter is moved past this time (death or simulation end)
+   * @param stopTime   when the patient's simulation stopped
+   * @param deathTime  the patient's time of death, or Long.MAX_VALUE if they are alive
    * @return the offset in milliseconds for each encounter (0 if it keeps its time)
    */
-  static Map<Encounter, Long> clinicTimeOffsets(List<Encounter> encounters, long latestTime) {
+  static Map<Encounter, Long> clinicTimeOffsets(List<Encounter> encounters, long stopTime,
+      long deathTime) {
     TreeMap<LocalDate, List<Encounter>> byDay = new TreeMap<>();
     for (Encounter encounter : encounters) {
       byDay.computeIfAbsent(ukDate(encounter.start), d -> new ArrayList<>()).add(encounter);
@@ -360,7 +363,14 @@ public class FhirR4Ukc {
       }
       for (Encounter encounter : dayEncounters) {
         long offset = dayOffset;
-        if (Math.max(encounter.start, encounter.stop) + offset > latestTime) {
+        // For someone who has died, stopTime is when their simulation stopped (about when the
+        // death certification visit happens), not the end of the whole simulation, so it only
+        // limits encounters before the death.
+        boolean beforeDeath = encounter.start <= deathTime;
+        long latest = beforeDeath ? Math.min(stopTime, deathTime) : Long.MAX_VALUE;
+        long earliest = beforeDeath ? Long.MIN_VALUE : deathTime;
+        if (Math.max(encounter.start, encounter.stop) + offset > latest
+            || encounter.start + offset < earliest) {
           offset = 0L;
         }
         offsets.put(encounter, offset);
@@ -423,8 +433,9 @@ public class FhirR4Ukc {
   }
 
   private static void exportEncounters(Person person, BundleEntryComponent personEntry,
-                                       Bundle bundle, long latestTime) {
-    Map<Encounter, Long> offsets = clinicTimeOffsets(person.record.encounters, latestTime);
+                                       Bundle bundle, long stopTime, long deathTime) {
+    Map<Encounter, Long> offsets =
+        clinicTimeOffsets(person.record.encounters, stopTime, deathTime);
     for (Encounter encounter : person.record.encounters) {
       TIME_OFFSET.set(offsets.get(encounter));
       BundleEntryComponent encounterEntry = encounter(person, personEntry, bundle, encounter);

@@ -39,11 +39,22 @@ public class LifecycleModuleTest {
 
   @Test
   public void testLikelihoodOfDeathInputs() {
-    // should handle zero to very old
-    for (int age = 0; age < 100; age++) {
-      double likelihood = LifecycleModule.likelihoodOfDeath(age);
-      Assert.assertTrue(likelihood >= 0);
+    // should handle zero to beyond the end of the life table, for both sexes and unknown
+    for (String gender : new String[] {"M", "F", null}) {
+      for (int age = 0; age < 120; age++) {
+        double likelihood = LifecycleModule.likelihoodOfDeath(age, gender);
+        Assert.assertTrue(likelihood > 0 && likelihood < 1);
+      }
     }
+  }
+
+  @Test
+  public void testLikelihoodOfDeathUsesLifeTable() {
+    // Older people and men are more likely to die in the next year (ONS England life table)
+    Assert.assertTrue(LifecycleModule.likelihoodOfDeath(80, "M")
+        > LifecycleModule.likelihoodOfDeath(40, "M"));
+    Assert.assertTrue(LifecycleModule.likelihoodOfDeath(60, "M")
+        > LifecycleModule.likelihoodOfDeath(60, "F"));
   }
 
   @Test
