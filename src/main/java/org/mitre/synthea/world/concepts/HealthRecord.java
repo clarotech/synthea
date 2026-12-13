@@ -455,8 +455,11 @@ public class HealthRecord implements Serializable {
     /** Make the series functionally null */
     public int series = -1;
     public Code immProcedure;
+    /** How the vaccine was given (SNOMED route of administration), or null if not known. */
+    public Code route;
     /** Where on the body the vaccine was given (SNOMED), or null if not known. */
     public Code bodySite;
+
     /**
      * Constructor for Immunization HealthRecord Entry.
      * @param start the entry time

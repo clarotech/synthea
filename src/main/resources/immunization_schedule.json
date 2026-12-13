@@ -11,7 +11,11 @@
       "code": "787436003",
       "display": "Administration of diphtheria and Haemophilus influenzae type b and pertussis and tetanus vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       2,
       3,
@@ -69,7 +73,11 @@
       "code": "72093006",
       "display": "Administration of poliomyelitis vaccine"
     },
-    "route": "oral",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "26643006",
+      "display": "Oral"
+    },
     "at_months": [
       3,
       5,
@@ -107,7 +115,11 @@
       "code": "42284007",
       "display": "BCG vaccination"
     },
-    "route": "intradermal",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "372464004",
+      "display": "Intradermal"
+    },
     "at_months": [
       156
     ],
@@ -131,7 +143,11 @@
       "code": "47435007",
       "display": "Administration of measles vaccine"
     },
-    "route": "subcutaneous",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "34206005",
+      "display": "Subcutaneous"
+    },
     "at_months": [
       13
     ],
@@ -155,7 +171,11 @@
       "code": "38598009",
       "display": "Administration of measles and mumps and rubella vaccine"
     },
-    "route": "subcutaneous",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "34206005",
+      "display": "Subcutaneous"
+    },
     "at_months": [
       13
     ],
@@ -200,7 +220,11 @@
       "code": "719596001",
       "display": "Administration of meningitis C vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       2,
       3,
@@ -239,7 +263,11 @@
       "code": "428975001",
       "display": "Administration of Haemophilus influenzae type b and meningitis C vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       12
     ],
@@ -263,7 +291,11 @@
       "code": "1119368005",
       "display": "Administration of pneumococcal 7-valent conjugate vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       2,
       4,
@@ -312,7 +344,11 @@
       "code": "415354003",
       "display": "Administration of rotavirus vaccine"
     },
-    "route": "oral",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "26643006",
+      "display": "Oral"
+    },
     "at_months": [
       2,
       3
@@ -332,7 +368,11 @@
       "code": "720537002",
       "display": "Administration of meningitis B vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       2,
       4,
@@ -362,7 +402,11 @@
       "code": "868273007",
       "display": "Administration of diphtheria and pertussis and poliomyelitis and tetanus vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       40
     ],
@@ -380,7 +424,11 @@
       "code": "73152006",
       "display": "Administration of diphtheria and tetanus vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       180
     ],
@@ -416,7 +464,11 @@
       "code": "871874000",
       "display": "Administration of meningitis A, C, W135 and Y vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       168
     ],
@@ -434,7 +486,11 @@
       "code": "717953009",
       "display": "Administration of Human papillomavirus 16 and 18 vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       150,
       151,
@@ -500,7 +556,11 @@
       "code": "787016008",
       "display": "Administration of influenza vaccine via nasal route"
     },
-    "route": "nasal",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "46713006",
+      "display": "Nasal"
+    },
     "at_months": [
       24,
       36,
@@ -542,7 +602,11 @@
       "code": "86198006",
       "display": "Administration of influenza vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       780,
       792,
@@ -600,7 +664,11 @@
       "code": "1119367000",
       "display": "Administration of pneumococcal 23-valent vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       780
     ],
@@ -618,7 +686,11 @@
       "code": "722215002",
       "display": "Administration of Varicella-zoster vaccine for shingles"
     },
-    "route": "subcutaneous",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "34206005",
+      "display": "Subcutaneous"
+    },
     "at_months": [
       840
     ],
@@ -636,7 +708,11 @@
           "code": "1389147007",
           "display": "Administration of vaccine product containing only Human alphaherpesvirus 3 recombinant surface glycoprotein E antigen for shingles"
         },
-        "route": "intramuscular",
+        "route": {
+          "system": "http://snomed.info/sct",
+          "code": "78421000",
+          "display": "Intramuscular"
+        },
         "at_months": [
           780,
           786
@@ -656,7 +732,11 @@
       "code": "1303503001",
       "display": "Administration of respiratory syncytial virus vaccine"
     },
-    "route": "intramuscular",
+    "route": {
+      "system": "http://snomed.info/sct",
+      "code": "78421000",
+      "display": "Intramuscular"
+    },
     "at_months": [
       900
     ],

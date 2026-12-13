@@ -1,8 +1,8 @@
 """Generate immunization_schedule.json for the UK routine immunisation programme.
 
 Each entry has a dm+d vaccine code (AMP where dm+d has one), a SNOMED vaccination procedure
-(exported as Extension-UKCore-VaccinationProcedure), the ages in months for each dose and the
-year it started. "changes" record later product, procedure and schedule changes; see
+(exported as Extension-UKCore-VaccinationProcedure), a SNOMED route of administration (which
+also decides the body site), the ages in months for each dose and the year it started. "changes" record later product, procedure and schedule changes; see
 org.mitre.synthea.modules.Immunizations for the format.
 
 Code displays are fetched from the SNOMED CT UK Edition (which includes dm+d) on the public
@@ -65,6 +65,21 @@ def procedure(code):
     return {"system": "http://snomed.info/sct", "code": code, "display": display(code)}
 
 
+# SNOMED routes of administration, with the displays used by the UK Core route value set.
+ROUTES = {
+    "intramuscular": ("78421000", "Intramuscular"),
+    "subcutaneous": ("34206005", "Subcutaneous"),
+    "intradermal": ("372464004", "Intradermal"),
+    "oral": ("26643006", "Oral"),
+    "nasal": ("46713006", "Nasal"),
+}
+
+
+def route(name):
+    code, name_display = ROUTES[name]
+    return {"system": "http://snomed.info/sct", "code": code, "display": name_display}
+
+
 def every_year(from_age, to_age):
     return [12 * a for a in range(from_age, to_age + 1)]
 
@@ -79,7 +94,7 @@ def schedule():
                   "booster. Earlier whole-cell DTP products are not in dm+d.",
         "code": vaccine("4689111000001105"),        # Act-HIB DTP
         "procedure": procedure("787436003"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [2, 3, 4],
         "first_available": 1992,
         "changes": [
@@ -95,7 +110,7 @@ def schedule():
                   "Replaced by inactivated polio in combined vaccines in 2004.",
         "code": vaccine("4853711000001108"),        # OPV (GSK)
         "procedure": procedure("72093006"),
-        "route": "oral",
+        "route": route("oral"),
         "at_months": [3, 5, 10, 54, 180],
         "first_available": 1962,
         "changes": [
@@ -108,7 +123,7 @@ def schedule():
                   "targeted neonatal BCG (not modelled).",
         "code": vaccine("37240111000001101"),       # BCG Vaccine AJV
         "procedure": procedure("42284007"),
-        "route": "intradermal",
+        "route": route("intradermal"),
         "at_months": [156],
         "first_available": 1953,
         "changes": [{"from": 2005, "at_months": []}],
@@ -118,7 +133,7 @@ def schedule():
                   "is in dm+d, so this uses the generic (VMP) code.",
         "code": vaccine("39718311000001108"),
         "procedure": procedure("47435007"),
-        "route": "subcutaneous",
+        "route": route("subcutaneous"),
         "at_months": [13],
         "first_available": 1968,
         "changes": [{"from": 1988, "at_months": []}],
@@ -128,7 +143,7 @@ def schedule():
                   "varicella) at 12 and 18 months from January 2026.",
         "code": vaccine("4830211000001107"),        # M-M-R II
         "procedure": procedure("38598009"),
-        "route": "subcutaneous",
+        "route": route("subcutaneous"),
         "at_months": [13],
         "first_available": 1988,
         "changes": [
@@ -143,7 +158,7 @@ def schedule():
                   "infant dose stopped in July 2016.",
         "code": vaccine("4793211000001106"),        # NeisVac-C
         "procedure": procedure("719596001"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [2, 3, 4],
         "first_available": 1999,
         "changes": [
@@ -157,7 +172,7 @@ def schedule():
                   "1 July 2024, who get a fourth 6-in-1 dose at 18 months instead.",
         "code": vaccine("9903711000001109"),        # Menitorix
         "procedure": procedure("428975001"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [12],
         "first_available": 2006,
         "changes": [{"from": 2025, "at_months": []}],
@@ -167,7 +182,7 @@ def schedule():
                   "schedule from 2020; first dose moved to 16 weeks in July 2025.",
         "code": vaccine("10231211000001106"),       # Prevenar
         "procedure": procedure("1119368005"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [2, 4, 13],
         "first_available": 2006,
         "changes": [
@@ -182,7 +197,7 @@ def schedule():
                   "so there is no catch-up for older children.",
         "code": vaccine("34609911000001106"),       # Rotarix tube
         "procedure": procedure("415354003"),
-        "route": "oral",
+        "route": route("oral"),
         "at_months": [2, 3],
         "max_age_months": 5,
         "first_available": 2013,
@@ -192,7 +207,7 @@ def schedule():
                   "July 2025.",
         "code": vaccine("23584211000001109"),       # Bexsero
         "procedure": procedure("720537002"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [2, 4, 12],
         "first_available": 2015,
         "changes": [{"from": 2025, "at_months": [2, 3, 12]}],
@@ -202,7 +217,7 @@ def schedule():
                   "earlier child-strength DT booster is not in dm+d.",
         "code": vaccine("8882411000001103"),        # Repevax
         "procedure": procedure("868273007"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [40],
         "first_available": 2004,
     }
@@ -210,7 +225,7 @@ def schedule():
         "remark": "School-leaving Td from 1994; Td/IPV (3-in-1) at 14 years from 2004.",
         "code": vaccine("2984011000001101"),        # Diftavax
         "procedure": procedure("73152006"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [180],
         "first_available": 1994,
         "changes": [
@@ -222,7 +237,7 @@ def schedule():
         "remark": "MenACWY at 14 years from August 2015.",
         "code": vaccine("20517811000001104"),       # Nimenrix
         "procedure": procedure("871874000"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [168],
         "first_available": 2015,
     }
@@ -232,7 +247,7 @@ def schedule():
                   "September 2023.",
         "code": vaccine("12238911000001100"),       # Cervarix
         "procedure": procedure("717953009"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [150, 151, 156],
         "first_available": 2008,
         "sex": "F",
@@ -251,7 +266,7 @@ def schedule():
                   "2013; modelled up to 15 years. Fluenz Tetra, then trivalent Fluenz from 2024.",
         "code": vaccine("27114211000001105"),       # Fluenz Tetra
         "procedure": procedure("787016008"),
-        "route": "nasal",
+        "route": route("nasal"),
         "at_months": every_year(2, 15),
         "max_age_months": 191,
         "first_available": 2013,
@@ -264,7 +279,7 @@ def schedule():
                   "modelled.",
         "code": vaccine("11278411000001109"),       # Influenza split virion (Pfizer)
         "procedure": procedure("86198006"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": every_year(65, 105),
         "first_available": 2000,
     }
@@ -272,7 +287,7 @@ def schedule():
         "remark": "Pneumococcal polysaccharide vaccine at 65 years from 2003.",
         "code": vaccine("36461211000001108"),       # Pneumovax 23
         "procedure": procedure("1119367000"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [780],
         "first_available": 2003,
     }
@@ -281,12 +296,12 @@ def schedule():
                   "65 years from September 2023.",
         "code": vaccine("20110511000001107"),       # Zostavax
         "procedure": procedure("722215002"),
-        "route": "subcutaneous",
+        "route": route("subcutaneous"),
         "at_months": [840],
         "first_available": 2013,
         "changes": [
             {"from": 2023, "code": vaccine("39655511000001105"),  # Shingrix
-             "procedure": procedure("1389147007"), "route": "intramuscular",
+             "procedure": procedure("1389147007"), "route": route("intramuscular"),
              "at_months": [780, 786]},
         ],
     }
@@ -294,7 +309,7 @@ def schedule():
         "remark": "RSV vaccine at 75 years from September 2024.",
         "code": vaccine("42605811000001109"),       # Abrysvo
         "procedure": procedure("1303503001"),
-        "route": "intramuscular",
+        "route": route("intramuscular"),
         "at_months": [900],
         "first_available": 2024,
     }

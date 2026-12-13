@@ -35,7 +35,8 @@ import org.mitre.synthea.world.concepts.HealthRecord.Code;
  * SNOMED {@code procedure}, the {@code at_months} ages for each dose, an optional
  * {@code first_available} year, an optional {@code sex} ("M" or "F"; "any" or absent means
  * everyone), an optional {@code max_age_months}, past which no catch-up doses are given, and an
- * optional {@code route}, from which the body site is chosen (see {@link #bodySite}).
+ * optional SNOMED {@code route} of administration, from which the body site is chosen (see
+ * {@link #bodySite}).
  * An entry can also have {@code changes}: a list of overrides, each with a
  * {@code from} year, that apply from that year onwards in order. A change can swap the product
  * or procedure, change the ages, restrict or lift the sex, or stop the vaccine with an empty
@@ -93,14 +94,33 @@ public class Immunizations {
         if (procedure != null) {
           entry.immProcedure = toCode(procedure);
         }
-        entry.bodySite = bodySite((String) schedule.get("route"), person.ageInMonths(time),
-            entry.uuid);
+        Map route = (Map) schedule.get("route");
+        if (route != null) {
+          entry.route = toCode(route);
+        }
+        entry.bodySite = bodySite(entry.route, person.ageInMonths(time), entry.uuid);
         entry.series = series;
       }
     }
   }
 
   private static final String SNOMED = "http://snomed.info/sct";
+
+  // SNOMED routes of administration
+  private static final String ROUTE_INTRAMUSCULAR = "78421000";
+  private static final String ROUTE_SUBCUTANEOUS = "34206005";
+  private static final String ROUTE_INTRADERMAL = "372464004";
+  private static final String ROUTE_ORAL = "26643006";
+  private static final String ROUTE_NASAL = "46713006";
+
+  /**
+   * The intramuscular route of administration.
+   *
+   * @return a new Code for it
+   */
+  public static Code intramuscularRoute() {
+    return new Code(SNOMED, ROUTE_INTRAMUSCULAR, "Intramuscular");
+  }
 
   /**
    * The body site for a vaccine given by the given route, following UK Green Book practice:
@@ -109,31 +129,30 @@ public class Immunizations {
    * buttock is not used. Left or right is chosen from the immunisation's UUID, so the simulation's
    * random numbers are unchanged.
    *
-   * @param route the route from the schedule ("intramuscular", "subcutaneous", "intradermal",
-   *     "oral" or "nasal"), or null
+   * @param route the SNOMED route of administration, or null
    * @param ageInMonths the person's age when vaccinated
    * @param uuid the immunisation's UUID
-   * @return the body site, or null if the route is unknown
+   * @return the body site, or null if the route is unknown or has no fixed site
    */
-  public static Code bodySite(String route, int ageInMonths, UUID uuid) {
+  public static Code bodySite(Code route, int ageInMonths, UUID uuid) {
     if (route == null) {
       return null;
     }
     boolean left = (uuid.getLeastSignificantBits() & 1L) == 0;
-    switch (route) {
-      case "intramuscular":
-      case "subcutaneous":
+    switch (route.code) {
+      case ROUTE_INTRAMUSCULAR:
+      case ROUTE_SUBCUTANEOUS:
         if (ageInMonths < 12) {
           return left ? new Code(SNOMED, "61396006", "Structure of left thigh")
               : new Code(SNOMED, "11207009", "Structure of right thigh");
         }
         return left ? new Code(SNOMED, "368208006", "Left upper arm structure")
             : new Code(SNOMED, "368209003", "Right upper arm structure");
-      case "intradermal":
+      case ROUTE_INTRADERMAL:
         return new Code(SNOMED, "368208006", "Left upper arm structure");
-      case "oral":
+      case ROUTE_ORAL:
         return new Code(SNOMED, "74262004", "Oral cavity structure");
-      case "nasal":
+      case ROUTE_NASAL:
         return new Code(SNOMED, "279549004", "Nasal cavity structure");
       default:
         return null;

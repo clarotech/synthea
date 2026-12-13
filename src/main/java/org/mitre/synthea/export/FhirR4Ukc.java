@@ -1588,6 +1588,10 @@ public class FhirR4Ukc {
       if (bodySite != null) {
         immResource.setSite(mapCodeToCodeableConcept(bodySite, SNOMED_URI));
       }
+      Code route = ((HealthRecord.Immunization) immunization).route;
+      if (route != null) {
+        immResource.setRoute(mapCodeToCodeableConcept(route, SNOMED_URI));
+      }
     }
     String lotNumber = lotNumber(immunization.uuid);
     if (lotNumber != null) {
