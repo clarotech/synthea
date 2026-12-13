@@ -106,18 +106,24 @@ public class FhirR4Ukc {
       EncounterType.WELLNESS, EncounterType.AMBULATORY, EncounterType.OUTPATIENT,
       EncounterType.HOME, EncounterType.VIRTUAL);
   private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
-  /** First appointment of the day; slots are every 10 minutes from here. */
+  /**
+   * First appointment of the day; slots are every 10 minutes from here.
+   */
   private static final LocalTime FIRST_SLOT = LocalTime.of(8, 30);
-  /** Number of 10-minute slots, so the last appointment is at 17:20. */
+  /**
+   * Number of 10-minute slots, so the last appointment is at 17:20.
+   */
   private static final int SLOTS_PER_DAY = 54;
-  /** Milliseconds added to every time exported for the encounter currently being exported. */
+  /**
+   * Milliseconds added to every time exported for the encounter currently being exported.
+   */
   private static final ThreadLocal<Long> TIME_OFFSET = ThreadLocal.withInitial(() -> 0L);
 
   private static final String LOINC_URI = "http://loinc.org";
   private static final String RXNORM_URI = "http://www.nlm.nih.gov/research/umls/rxnorm";
   private static final String CVX_URI = "http://hl7.org/fhir/sid/cvx";
   private static final String DISCHARGE_URI = "http://www.nubc.org/patient-discharge";
-  private static final String SYNTHEA_EXT = "http://synthetichealth.github.io/synthea/";
+  //  private static final String SYNTHEA_EXT = "http://synthetichealth.github.io/synthea/";
   private static final String UNITSOFMEASURE_URI = "http://unitsofmeasure.org";
   private static final String DICOM_DCM_URI = "http://dicom.nema.org/resources/ontology/DCM";
   private static final String MEDIA_TYPE_URI = "http://terminology.hl7.org/CodeSystem/media-type";
@@ -385,12 +391,12 @@ public class FhirR4Ukc {
    * @return the date to use
    */
   private static LocalDate surgeryDay(LocalDate day, long hash, LocalDate lastTarget,
-      NavigableSet<LocalDate> encounterDays) {
+                                      NavigableSet<LocalDate> encounterDays) {
     int[] moves;
     if (day.getDayOfWeek() == DayOfWeek.SATURDAY) {
-      moves = new int[] {-3, -2, -1, 2, 3};
+      moves = new int[]{-3, -2, -1, 2, 3};
     } else if (day.getDayOfWeek() == DayOfWeek.SUNDAY) {
-      moves = new int[] {-3, -2, 1, 2, 3};
+      moves = new int[]{-3, -2, 1, 2, 3};
     } else {
       return day;
     }
@@ -409,13 +415,15 @@ public class FhirR4Ukc {
     return allowed.get((int) Math.floorMod(hash, (long) allowed.size()));
   }
 
-  /** A Date for the given simulation time, moved by the current encounter's offset. */
+  /**
+   * A Date for the given simulation time, moved by the current encounter's offset.
+   */
   private static Date shiftedDate(long time) {
     return new Date(time + TIME_OFFSET.get());
   }
 
   private static void exportEncounters(Person person, BundleEntryComponent personEntry,
-      Bundle bundle, long latestTime) {
+                                       Bundle bundle, long latestTime) {
     Map<Encounter, Long> offsets = clinicTimeOffsets(person.record.encounters, latestTime);
     for (Encounter encounter : person.record.encounters) {
       TIME_OFFSET.set(offsets.get(encounter));
@@ -502,14 +510,6 @@ public class FhirR4Ukc {
           imagingStudy(personEntry, bundle, encounterEntry, imagingStudy);
         }
       }
-
-//      if (USE_US_CORE_IG && shouldExport(DiagnosticReport.class)) {
-//        String clinicalNoteText = ClinicalNoteExporter.export(person, encounter);
-//        boolean lastNote =
-//            (encounter == person.record.encounters.get(person.record.encounters.size() - 1));
-//        clinicalNote(person, personEntry, bundle, encounterEntry, clinicalNoteText, lastNote);
-//      }
-
     }
   }
 
@@ -525,9 +525,6 @@ public class FhirR4Ukc {
   @SuppressWarnings("rawtypes")
   private static BundleEntryComponent basicInfo(Person person, Bundle bundle, long stopTime) {
     Patient patientResource = new Patient();
-
-//        patientResource.addIdentifier().setSystem(SYNTHEA_IDENTIFIER)
-//                .setValue((String) person.attributes.get(Person.ID));
 
     Meta meta = new Meta();
     meta.addProfile("https://fhir.hl7.org.uk/StructureDefinition/UKCore-Patient");
@@ -629,12 +626,6 @@ public class FhirR4Ukc {
       }
     }
 
-//        Extension mothersMaidenNameExtension = new Extension(
-//                "http://hl7.org/fhir/StructureDefinition/patient-mothersMaidenName");
-//        String mothersMaidenName = (String) person.attributes.get(Person.NAME_MOTHER);
-//        mothersMaidenNameExtension.setValue(new StringType(mothersMaidenName));
-//        patientResource.addExtension(mothersMaidenNameExtension);
-
     long birthdate = (long) person.attributes.get(Person.BIRTHDATE);
     patientResource.setBirthDate(new Date(birthdate));
 
@@ -656,9 +647,8 @@ public class FhirR4Ukc {
       birthSexCode.setText("unknown");
       birthSexExtension.setValue(birthSexCode);
     }
-//        if (USE_US_CORE_IG) {
+
     patientResource.addExtension(birthSexExtension);
-//        }
 
     String state = (String) person.attributes.get(Person.STATE);
     if (USE_US_CORE_IG) {
@@ -678,8 +668,7 @@ public class FhirR4Ukc {
         .setState((String) person.attributes.get(Person.BIRTH_STATE))
         .setCountry((String) person.attributes.get(Person.BIRTH_COUNTRY));
 
-    Extension birthplaceExtension = new Extension(
-        "http://hl7.org/fhir/StructureDefinition/patient-birthPlace");
+    Extension birthplaceExtension = new Extension("http://hl7.org/fhir/StructureDefinition/patient-birthPlace");
     birthplaceExtension.setValue(birthplace);
     patientResource.addExtension(birthplaceExtension);
 
@@ -748,7 +737,7 @@ public class FhirR4Ukc {
    * @param rand       a source of randomness
    */
   private static void addTranslation(String codeSystem, Code from,
-                    CodeableConcept to, RandomNumberGenerator rand) {
+                                     CodeableConcept to, RandomNumberGenerator rand) {
     CodeMapper mapper = Exporter.getCodeMapper(codeSystem);
     if (mapper != null && mapper.canMap(from)) {
       Coding coding = new Coding();
@@ -769,7 +758,7 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   private static BundleEntryComponent encounter(Person person, BundleEntryComponent personEntry,
-                         Bundle bundle, Encounter encounter) {
+                                                Bundle bundle, Encounter encounter) {
     org.hl7.fhir.r4.model.Encounter encounterResource = new org.hl7.fhir.r4.model.Encounter();
     Meta meta = new Meta();
     meta.addProfile(
@@ -1172,7 +1161,7 @@ public class FhirR4Ukc {
 
     Code code = observation.codes.get(0);
     String codeSCTMapping = CORE_TERM_MAPPING.get(LOINC_URI, code.code);
-    observationResource.setCode(mapCodeToCodeableConceptSCT(code,codeSCTMapping, LOINC_URI));
+    observationResource.setCode(mapCodeToCodeableConceptSCT(code, codeSCTMapping, LOINC_URI));
     // add extra codes, if there are any...
     if (observation.codes.size() > 1) {
       for (int i = 1; i < observation.codes.size(); i++) {
@@ -1340,8 +1329,8 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   private static BundleEntryComponent procedure(Person person,
-                         BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
-                         Procedure procedure) {
+                                                BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
+                                                Procedure procedure) {
     org.hl7.fhir.r4.model.Procedure procedureResource = new org.hl7.fhir.r4.model.Procedure();
     if (USE_US_CORE_IG) {
       Meta meta = new Meta();
@@ -1958,8 +1947,8 @@ public class FhirR4Ukc {
    * @return The entry for the DocumentReference.
    */
   private static void clinicalNote(Person person,
-                   BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
-                   String clinicalNoteText, boolean currentNote) {
+                                   BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
+                                   String clinicalNoteText, boolean currentNote) {
     // We'll need the encounter...
     org.hl7.fhir.r4.model.Encounter encounter =
         (org.hl7.fhir.r4.model.Encounter) encounterEntry.getResource();
@@ -2051,8 +2040,8 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   private static BundleEntryComponent carePlan(Person person,
-                         BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
-                         Provider provider, BundleEntryComponent careTeamEntry, CarePlan carePlan) {
+                                               BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
+                                               Provider provider, BundleEntryComponent careTeamEntry, CarePlan carePlan) {
     org.hl7.fhir.r4.model.CarePlan careplanResource = new org.hl7.fhir.r4.model.CarePlan();
 
     if (USE_US_CORE_IG) {
@@ -2253,8 +2242,8 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   private static BundleEntryComponent careTeam(Person person,
-                         BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
-                         CarePlan carePlan) {
+                                               BundleEntryComponent personEntry, Bundle bundle, BundleEntryComponent encounterEntry,
+                                               CarePlan carePlan) {
 
     CareTeam careTeam = new CareTeam();
 
@@ -2487,7 +2476,7 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   protected static BundleEntryComponent provider(Bundle bundle,
-                          Provider provider) {
+                                                 Provider provider) {
     Organization organizationResource = new Organization();
     Meta meta = new Meta();
     meta.addProfile(
@@ -2614,7 +2603,7 @@ public class FhirR4Ukc {
    * @return The added Entry
    */
   protected static BundleEntryComponent practitioner(Bundle bundle,
-                            Clinician clinician) {
+                                                     Clinician clinician) {
     Practitioner practitionerResource = new Practitioner();
     if (USE_US_CORE_IG) {
       Meta meta = new Meta();
@@ -2794,6 +2783,7 @@ public class FhirR4Ukc {
     }
     return to;
   }
+
   /**
    * Helper function to convert a Code into a CodeableConcept. Takes an optional system, which
    * replaces the Code.system in the resulting CodeableConcept if not null.
@@ -2837,7 +2827,7 @@ public class FhirR4Ukc {
    * @return the created Entry
    */
   private static BundleEntryComponent newEntry(Bundle bundle, Resource resource,
-                         String resourceID) {
+                                               String resourceID) {
     BundleEntryComponent entry = bundle.addEntry();
 
     resource.setId(resourceID);
@@ -2882,25 +2872,44 @@ public class FhirR4Ukc {
       return "Not known";
     }
     switch (code) {
-      case "A":  return "White - British";
-      case "B":  return "White - Irish";
-      case "C":  return "White - Any other White background";
-      case "D":  return "Mixed - White and Black Caribbean";
-      case "E":  return "Mixed - White and Black African";
-      case "F":  return "Mixed - White and Asian";
-      case "G":  return "Mixed - Any other mixed background";
-      case "H":  return "Asian or Asian British - Indian";
-      case "J":  return "Asian or Asian British - Pakistani";
-      case "K":  return "Asian or Asian British - Bangladeshi";
-      case "L":  return "Asian or Asian British - Any other Asian background";
-      case "M":  return "Black or Black British - Caribbean";
-      case "N":  return "Black or Black British - African";
-      case "P":  return "Black or Black British - Any other Black background";
-      case "R":  return "Other Ethnic Groups - Chinese";
-      case "S":  return "Other Ethnic Groups - Any other ethnic group";
-      case "Z":  return "Not stated";
-      case "99": return "Not known";
-      default:   return code;
+      case "A":
+        return "White - British";
+      case "B":
+        return "White - Irish";
+      case "C":
+        return "White - Any other White background";
+      case "D":
+        return "Mixed - White and Black Caribbean";
+      case "E":
+        return "Mixed - White and Black African";
+      case "F":
+        return "Mixed - White and Asian";
+      case "G":
+        return "Mixed - Any other mixed background";
+      case "H":
+        return "Asian or Asian British - Indian";
+      case "J":
+        return "Asian or Asian British - Pakistani";
+      case "K":
+        return "Asian or Asian British - Bangladeshi";
+      case "L":
+        return "Asian or Asian British - Any other Asian background";
+      case "M":
+        return "Black or Black British - Caribbean";
+      case "N":
+        return "Black or Black British - African";
+      case "P":
+        return "Black or Black British - Any other Black background";
+      case "R":
+        return "Other Ethnic Groups - Chinese";
+      case "S":
+        return "Other Ethnic Groups - Any other ethnic group";
+      case "Z":
+        return "Not stated";
+      case "99":
+        return "Not known";
+      default:
+        return code;
     }
   }
 
