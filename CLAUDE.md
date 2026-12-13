@@ -57,6 +57,17 @@ Conventions in the generated files:
 - `geography/timezones.csv`: has an added `England,ENG,...` row.
 - `geography/uk_foreign_birthplace.json`, `uk_language_lookup.json`.
 
+## UK Core validation
+
+- `FHIRR4UkcExporterTest` generates English patients and validates each `Patient`
+  against `UKCore-Patient` with HAPI, using the UK Core package in
+  `src/test/resources/ukcore/` (`fhir.r4.ukcore.stu3.currentbuild` 0.27.0). It runs
+  offline, so codes from SNOMED CT and other big code systems aren't checked.
+- `UkCoreValidator` can also check a folder of exported bundles:
+  `java -cp <test classpath> org.mitre.synthea.export.UkCoreValidator output/fhir-ukc Patient`
+- Patient phone numbers use Ofcom's drama range (`01632 960xxx`), and NHS numbers are
+  in the `9` test range with a valid Modulus 11 check digit.
+
 ## Gotchas
 
 - State abbreviations come from the zipcodes file (`USPS`/`ST` columns), not
