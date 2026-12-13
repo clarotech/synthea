@@ -1584,6 +1584,10 @@ public class FhirR4Ukc {
             "https://fhir.hl7.org.uk/StructureDefinition/Extension-UKCore-VaccinationProcedure",
             mapCodeToCodeableConcept(procedure, SNOMED_URI)));
       }
+      Code bodySite = ((HealthRecord.Immunization) immunization).bodySite;
+      if (bodySite != null) {
+        immResource.setSite(mapCodeToCodeableConcept(bodySite, SNOMED_URI));
+      }
     }
     String lotNumber = lotNumber(immunization.uuid);
     if (lotNumber != null) {

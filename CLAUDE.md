@@ -48,7 +48,7 @@ python scripts/uk/make_uk_immunization_schedule.py src/main/resources/immunizati
 `make_uk_immunization_schedule.py` needs network access: it fetches each code's display from
 the SNOMED CT UK Edition on tx.fhir.org and checks the code is active, and that each procedure
 is in the UK Core vaccination procedure value set. The schedule format (`changes`, `born_from`,
-`sex`, `max_age_months`) is documented in `Immunizations.java`.
+`sex`, `max_age_months`, `route`) is documented in `Immunizations.java`.
 
 The scripts are deterministic: rerunning them unchanged reproduces the committed files
 byte for byte. If you add a place, add it to **both** `make_uk_demographics.py` and

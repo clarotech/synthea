@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -33,7 +34,8 @@ import org.mitre.synthea.world.concepts.HealthRecord.Code;
  * <p>Each entry in immunization_schedule.json has a vaccine {@code code} (dm+d), an optional
  * SNOMED {@code procedure}, the {@code at_months} ages for each dose, an optional
  * {@code first_available} year, an optional {@code sex} ("M" or "F"; "any" or absent means
- * everyone) and an optional {@code max_age_months}, past which no catch-up doses are given.
+ * everyone), an optional {@code max_age_months}, past which no catch-up doses are given, and an
+ * optional {@code route}, from which the body site is chosen (see {@link #bodySite}).
  * An entry can also have {@code changes}: a list of overrides, each with a
  * {@code from} year, that apply from that year onwards in order. A change can swap the product
  * or procedure, change the ages, restrict or lift the sex, or stop the vaccine with an empty
@@ -91,8 +93,50 @@ public class Immunizations {
         if (procedure != null) {
           entry.immProcedure = toCode(procedure);
         }
+        entry.bodySite = bodySite((String) schedule.get("route"), person.ageInMonths(time),
+            entry.uuid);
         entry.series = series;
       }
+    }
+  }
+
+  private static final String SNOMED = "http://snomed.info/sct";
+
+  /**
+   * The body site for a vaccine given by the given route, following UK Green Book practice:
+   * injections in the thigh under 1 year and the upper arm from 1 year, left or right; oral and
+   * nasal vaccines in the oral or nasal cavity; intradermal (BCG) in the left upper arm. The
+   * buttock is not used. Left or right is chosen from the immunisation's UUID, so the simulation's
+   * random numbers are unchanged.
+   *
+   * @param route the route from the schedule ("intramuscular", "subcutaneous", "intradermal",
+   *     "oral" or "nasal"), or null
+   * @param ageInMonths the person's age when vaccinated
+   * @param uuid the immunisation's UUID
+   * @return the body site, or null if the route is unknown
+   */
+  public static Code bodySite(String route, int ageInMonths, UUID uuid) {
+    if (route == null) {
+      return null;
+    }
+    boolean left = (uuid.getLeastSignificantBits() & 1L) == 0;
+    switch (route) {
+      case "intramuscular":
+      case "subcutaneous":
+        if (ageInMonths < 12) {
+          return left ? new Code(SNOMED, "61396006", "Structure of left thigh")
+              : new Code(SNOMED, "11207009", "Structure of right thigh");
+        }
+        return left ? new Code(SNOMED, "368208006", "Left upper arm structure")
+            : new Code(SNOMED, "368209003", "Right upper arm structure");
+      case "intradermal":
+        return new Code(SNOMED, "368208006", "Left upper arm structure");
+      case "oral":
+        return new Code(SNOMED, "74262004", "Oral cavity structure");
+      case "nasal":
+        return new Code(SNOMED, "279549004", "Nasal cavity structure");
+      default:
+        return null;
     }
   }
 
