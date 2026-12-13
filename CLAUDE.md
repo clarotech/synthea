@@ -34,6 +34,7 @@ because each one reads the previous one's output:
 | `make_uk_demographics.py` | `geography/uk_demographics.csv` | 151 English places (London boroughs plus towns and cities): approximate Census 2021 population, ethnicity, and age/income/education profiles |
 | `make_uk_zipcodes.py` | `geography/uk_zipcodes.csv` | One postcode district (outward code) and town-centre lat/lon per place. Fails if a place is missing from either list. |
 | `make_uk_providers.py` | `providers/uk_hospitals.csv`, `uk_gp_practices.csv`, `uk_urgent_care.csv` | 141 real NHS acute hospitals with A&E; synthetic GP practices (2 per place) and urgent treatment centres (1 per place) |
+| `make_uk_immunization_schedule.py` | `immunization_schedule.json` | UK routine immunisation programme with history: dm+d vaccine codes (AMPs where dm+d has one) and SNOMED vaccination procedures. Independent of the other scripts. |
 
 From the repo root (paths are relative to `src/main/resources`):
 
@@ -41,7 +42,13 @@ From the repo root (paths are relative to `src/main/resources`):
 python scripts/uk/make_uk_demographics.py src/main/resources/geography/uk_demographics.csv
 python scripts/uk/make_uk_zipcodes.py     src/main/resources/geography/uk_demographics.csv src/main/resources/geography/uk_zipcodes.csv
 python scripts/uk/make_uk_providers.py    src/main/resources/geography/uk_zipcodes.csv src/main/resources/providers
+python scripts/uk/make_uk_immunization_schedule.py src/main/resources/immunization_schedule.json
 ```
+
+`make_uk_immunization_schedule.py` needs network access: it fetches each code's display from
+the SNOMED CT UK Edition on tx.fhir.org and checks the code is active, and that each procedure
+is in the UK Core vaccination procedure value set. The schedule format (`changes`, `born_from`,
+`sex`, `max_age_months`, `route`) is documented in `Immunizations.java`.
 
 The scripts are deterministic: rerunning them unchanged reproduces the committed files
 byte for byte. If you add a place, add it to **both** `make_uk_demographics.py` and
