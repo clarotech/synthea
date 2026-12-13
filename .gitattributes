@@ -13,6 +13,10 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 
+# Windows batch files need CRLF: cmd.exe can mis-handle labels and GOTO in LF files.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Binary files should never be normalized
 *.jar binary
 *.png binary
