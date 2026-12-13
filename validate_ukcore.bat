@@ -94,7 +94,7 @@ if not exist "%VALIDATOR_JAR%" (
 )
 
 @rem ---- Build the validator's argument file ---------------------------------
-@rem The list of files can be longer than cmd allows on one line, so the
+@rem The list of folders can be longer than cmd allows on one line, so the
 @rem arguments go in a file that java reads with @file. Java treats "\" as an
 @rem escape character in these files, so paths use "/" instead, and "#" starts
 @rem a comment, so every value is quoted.
@@ -134,8 +134,14 @@ if /i "%TX%"=="n/a" (
   >> "%ARGS%" echo "%SCT%"
 )
 
+@rem Pass the validator each folder that holds .json files, not each file. It
+@rem reads all the files in a folder itself (but not its subfolders). Writing file
+@rem names into the argument file would mangle accented patient names, because
+@rem cmd writes the file in the OEM code page and Java reads it in the ANSI one.
 set /a FILES=0
-for /r "%INPUT%" %%F in (*.json) do call :add_file "%%F"
+for /r "%INPUT%" %%F in (*.json) do set /a FILES+=1
+if exist "%INPUT%\*.json" call :add_dir "%INPUT%"
+for /d /r "%INPUT%" %%D in (*) do if exist "%%D\*.json" call :add_dir "%%D"
 if %FILES%==0 (
   echo ERROR: no .json files found under %INPUT%
   exit /b 2
@@ -172,11 +178,10 @@ echo RESULT: validation errors found ^(validator exit code %RESULT%^). See the r
 exit /b 1
 
 @rem ---- Subroutines ---------------------------------------------------------
-:add_file
-set "F=%~1"
-set "F=%F:\=/%"
->> "%ARGS%" echo "%F%"
-set /a FILES+=1
+:add_dir
+set "D=%~1"
+set "D=%D:\=/%"
+>> "%ARGS%" echo "%D%"
 exit /b 0
 
 :fwd
