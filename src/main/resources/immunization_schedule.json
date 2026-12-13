@@ -5,6 +5,11 @@
       "code": "08",
       "display": "Hep B, adolescent or pediatric"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "16584000",
+      "display": "Administration of hepatitis B vaccine"
+    },
     "at_months": [
       0,
       1,
@@ -17,6 +22,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "43",
       "display": "Hep B, adult"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "16584000",
+      "display": "Administration of hepatitis B vaccine"
     },
     "remark": "Hepatitis B vaccine is made from parts of the hepatitis B virus. It cannot cause hepatitis B infection. The vaccine is usually given as 3 or 4 shots over a 6-month period.",
     "at_months": [
@@ -32,6 +42,11 @@
       "code": "119",
       "display": "rotavirus, monovalent"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "415354003",
+      "display": "Administration of rotavirus vaccine"
+    },
     "remark": "Monovalent (Rotarix) is a 2-dose series, as opposed to pentavalent (RotaTeq) which is a 3-dose series",
     "at_months": [
       2,
@@ -44,6 +59,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "20",
       "display": "DTaP"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "399014008",
+      "display": "Administration of diphtheria, pertussis, and tetanus vaccine"
     },
     "at_months": [
       2,
@@ -61,6 +81,11 @@
       "code": "49",
       "display": "Hib (PRP-OMP)"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "127787002",
+      "display": "Administration of Haemophilus influenzae type b vaccine"
+    },
     "remark": "PRP-OMP (PedvaxHib or COMVAX) is a 2-dose series with a booster at 12-15 months, as opposed to PRP-T (AC-THIB) which is a 3-dose series with a booster at 12-15 months",
     "at_months": [
       2,
@@ -74,6 +99,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "133",
       "display": "Pneumococcal conjugate PCV 13"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "1296904008",
+      "display": "Administration of pneumococcal 13-valent conjugate vaccine"
     },
     "at_months": [
       2,
@@ -90,6 +120,11 @@
       "code": "10",
       "display": "IPV"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "72093006",
+      "display": "Administration of poliomyelitis vaccine"
+    },
     "at_months": [
       2,
       4,
@@ -103,6 +138,11 @@
       "system": "https://dmd.nhs.uk",
       "code": "11278411000001109",
       "display": "Influenza vaccine (split virion, inactivated) suspension for injection 0.5ml pre-filled syringes (Pfizer Ltd"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "86198006",
+      "display": "Administration of influenza vaccine"
     },
     "remark": "This should really only happen Aug - Feb (preferring earlier). That may take some trickery. Since this is annual administration just populate the array with every 12 months, starting at 6 months.",
     "at_months": [
@@ -216,6 +256,11 @@
       "code": "03",
       "display": "MMR"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "38598009",
+      "display": "Administration of measles and mumps and rubella vaccine"
+    },
     "at_months": [
       12,
       48
@@ -227,6 +272,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "21",
       "display": "varicella"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "737081007",
+      "display": "Administration of Varicella-zoster vaccine for chickenpox"
     },
     "at_months": [
       12,
@@ -240,6 +290,11 @@
       "code": "83",
       "display": "Hep A, ped/adol, 2 dose"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "243789007",
+      "display": "Administration of hepatitis A vaccine"
+    },
     "remark": "First dose should be 12-23 months, second dose 6-18 months after.  Choosing to do 12 months after.",
     "at_months": [
       12,
@@ -252,6 +307,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "52",
       "display": "Hep A, adult"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "243789007",
+      "display": "Administration of hepatitis A vaccine"
     },
     "remark": "Hepatitis A vaccine is an inactivated (killed) vaccine. You will need 2 doses for long-lasting protection. These doses should be given at least 6 months apart.",
     "at_months": [
@@ -267,6 +327,11 @@
       "code": "114",
       "display": "meningococcal MCV4P"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "871874000",
+      "display": "Administration of meningitis A, C, W135 and Y vaccine"
+    },
     "remark": "Revaccinate every 5 years for foreign travel, military recruits, college students.",
     "at_months": [
       132,
@@ -281,6 +346,11 @@
       "code": "115",
       "display": "Tdap"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "390846000",
+      "display": "Administration of booster dose of diphtheria and acellular pertussis and tetanus vaccine"
+    },
     "at_months": [
       132
     ],
@@ -291,6 +361,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "62",
       "display": "HPV, quadrivalent"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "734152003",
+      "display": "Administration of Human papillomavirus 6, 11, 16 and 18 vaccine"
     },
     "remark": "[11 years, boosters 2 months and 6 months later] -- but since we only have encounters scheduled yearly at this age, the boosters will be late.  To be revisited later.",
     "at_months": [
@@ -305,6 +380,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "113",
       "display": "Td (adult), 5 Lf tetanus toxoid, preservative free, adsorbed"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "73152006",
+      "display": "Administration of diphtheria and tetanus vaccine"
     },
     "remark": "21 years and every 10 years after. This particular combination of tetanus and diphtheria first available 1992.",
     "at_months": [
@@ -325,6 +405,11 @@
       "code": "121",
       "display": "zoster vaccine, live"
     },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "722215002",
+      "display": "Administration of Varicella-zoster vaccine for shingles"
+    },
     "at_months": [
       600,
       606
@@ -336,6 +421,11 @@
       "system": "http://hl7.org/fhir/sid/cvx",
       "code": "33",
       "display": "pneumococcal polysaccharide vaccine, 23 valent"
+    },
+    "procedure": {
+      "system": "http://snomed.info/sct",
+      "code": "1119367000",
+      "display": "Administration of pneumococcal 23-valent vaccine"
     },
     "at_months": [
       792

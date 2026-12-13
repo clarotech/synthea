@@ -267,6 +267,8 @@ public class C19ImmunizationModule extends Module {
     HealthRecord.Code immCode = new HealthRecord.Code("http://hl7.org/fhir/sid/cvx",
         vaccine.getCvx(), vaccine.getDisplay());
     immunization.codes.add(immCode);
+    immunization.immProcedure = new HealthRecord.Code("http://snomed.info/sct", "1156257007",
+        "Administration of SARS-CoV-2 vaccine");
 
     Map<String, List<Long>> immunizationHistory =
         (Map<String, List<Long>>) person.attributes.get(Immunizations.IMMUNIZATIONS);

@@ -454,7 +454,7 @@ public class HealthRecord implements Serializable {
   public class Immunization extends Entry {
     /** Make the series functionally null */
     public int series = -1;
-
+    public Code immProcedure;
     /**
      * Constructor for Immunization HealthRecord Entry.
      * @param start the entry time

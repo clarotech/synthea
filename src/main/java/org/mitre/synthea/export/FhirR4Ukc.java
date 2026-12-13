@@ -81,6 +81,11 @@ import org.mitre.synthea.world.geography.Location;
 
 import java.awt.geom.Point2D;
 import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
@@ -91,6 +96,23 @@ public class FhirR4Ukc {
   private static final FhirContext FHIR_CTX = FhirContext.forR4();
 
   private static final String SNOMED_URI = "http://snomed.info/sct";
+
+  /**
+   * Synthea steps each patient's clock in whole weeks from their birth time, so every routine
+   * visit falls on the patient's birth weekday at their birth time of day. On export, visits of
+   * these types (and everything recorded in them) are moved to a weekday surgery-hours slot.
+   */
+  private static final Set<EncounterType> CLINIC_ENCOUNTER_TYPES = EnumSet.of(
+      EncounterType.WELLNESS, EncounterType.AMBULATORY, EncounterType.OUTPATIENT,
+      EncounterType.HOME, EncounterType.VIRTUAL);
+  private static final ZoneId UK_ZONE = ZoneId.of("Europe/London");
+  /** First appointment of the day; slots are every 10 minutes from here. */
+  private static final LocalTime FIRST_SLOT = LocalTime.of(8, 30);
+  /** Number of 10-minute slots, so the last appointment is at 17:20. */
+  private static final int SLOTS_PER_DAY = 54;
+  /** Milliseconds added to every time exported for the encounter currently being exported. */
+  private static final ThreadLocal<Long> TIME_OFFSET = ThreadLocal.withInitial(() -> 0L);
+
   private static final String LOINC_URI = "http://loinc.org";
   private static final String RXNORM_URI = "http://www.nlm.nih.gov/research/umls/rxnorm";
   private static final String CVX_URI = "http://hl7.org/fhir/sid/cvx";
@@ -275,7 +297,128 @@ public class FhirR4Ukc {
 
     BundleEntryComponent personEntry = basicInfo(person, bundle, stopTime);
 
+    long latestTime = stopTime;
+    if (person.attributes.get(Person.DEATHDATE) != null) {
+      latestTime = Math.min(latestTime, (Long) person.attributes.get(Person.DEATHDATE));
+    }
+
+    try {
+      exportEncounters(person, personEntry, bundle, latestTime);
+    } finally {
+      TIME_OFFSET.remove();
+    }
+
+    return bundle;
+  }
+
+  /**
+   * Work out how far to move each encounter, and everything recorded in it, so that routine
+   * visits fall in weekday surgery hours.
+   * <ul>
+   * <li>Only {@link #CLINIC_ENCOUNTER_TYPES} move. A&amp;E, inpatient and other encounters keep
+   * their times, and so do clinic encounters on a day that also has one of those.</li>
+   * <li>Clinic encounters on the same day share one offset, so their order and spacing are kept.
+   * The first of them goes to a 10-minute slot between 08:30 and 17:20.</li>
+   * <li>A weekday visit keeps its date. A weekend visit moves to a weekday within 3 days, but
+   * only if no other encounter lies between, so encounters stay in order. Otherwise it keeps its
+   * date.</li>
+   * <li>Nothing is moved past {@code latestTime}.</li>
+   * </ul>
+   * Slots are chosen from the encounter times, so the same seed always gives the same output.
+   *
+   * @param encounters the patient's encounters, in time order
+   * @param latestTime no encounter is moved past this time (death or simulation end)
+   * @return the offset in milliseconds for each encounter (0 if it keeps its time)
+   */
+  static Map<Encounter, Long> clinicTimeOffsets(List<Encounter> encounters, long latestTime) {
+    TreeMap<LocalDate, List<Encounter>> byDay = new TreeMap<>();
+    for (Encounter encounter : encounters) {
+      byDay.computeIfAbsent(ukDate(encounter.start), d -> new ArrayList<>()).add(encounter);
+    }
+
+    Map<Encounter, Long> offsets = new IdentityHashMap<>();
+    LocalDate lastTarget = LocalDate.MIN;
+    for (Map.Entry<LocalDate, List<Encounter>> dayEntry : byDay.entrySet()) {
+      LocalDate day = dayEntry.getKey();
+      List<Encounter> dayEncounters = dayEntry.getValue();
+      long dayOffset = 0L;
+      LocalDate target = day;
+      if (dayEncounters.stream().allMatch(FhirR4Ukc::isClinicEncounter)) {
+        long first = dayEncounters.stream().mapToLong(e -> e.start).min().getAsLong();
+        long hash = first * 0x9E3779B97F4A7C15L;
+        hash ^= hash >>> 29;
+        target = surgeryDay(day, hash, lastTarget, byDay.navigableKeySet());
+        int slot = (int) Math.floorMod(hash >>> 8, (long) SLOTS_PER_DAY);
+        dayOffset = target.atTime(FIRST_SLOT.plusMinutes(10L * slot))
+            .atZone(UK_ZONE).toInstant().toEpochMilli() - first;
+      }
+      for (Encounter encounter : dayEncounters) {
+        long offset = dayOffset;
+        if (Math.max(encounter.start, encounter.stop) + offset > latestTime) {
+          offset = 0L;
+        }
+        offsets.put(encounter, offset);
+      }
+      lastTarget = target;
+    }
+    return offsets;
+  }
+
+  private static boolean isClinicEncounter(Encounter encounter) {
+    return CLINIC_ENCOUNTER_TYPES.contains(EncounterType.fromString(encounter.type));
+  }
+
+  private static LocalDate ukDate(long time) {
+    return Instant.ofEpochMilli(time).atZone(UK_ZONE).toLocalDate();
+  }
+
+  /**
+   * The day a clinic visit is moved to: its own date on a weekday; for a weekend, one of the
+   * weekdays within 3 days (spread over all five, so Mondays and Fridays don't take them all)
+   * that keeps it after the previous encounter and before the next one, or its own date if
+   * there is none.
+   *
+   * @param day           the visit's date
+   * @param hash          deterministic random bits for this visit
+   * @param lastTarget    the date the previous encounter day was moved to
+   * @param encounterDays the dates of all the patient's encounters
+   * @return the date to use
+   */
+  private static LocalDate surgeryDay(LocalDate day, long hash, LocalDate lastTarget,
+      NavigableSet<LocalDate> encounterDays) {
+    int[] moves;
+    if (day.getDayOfWeek() == DayOfWeek.SATURDAY) {
+      moves = new int[] {-3, -2, -1, 2, 3};
+    } else if (day.getDayOfWeek() == DayOfWeek.SUNDAY) {
+      moves = new int[] {-3, -2, 1, 2, 3};
+    } else {
+      return day;
+    }
+    List<LocalDate> allowed = new ArrayList<>();
+    for (int move : moves) {
+      LocalDate candidate = day.plusDays(move);
+      boolean afterPrevious = candidate.isAfter(lastTarget);
+      boolean beforeNext = move < 0 || encounterDays.subSet(day, false, candidate, true).isEmpty();
+      if (afterPrevious && beforeNext) {
+        allowed.add(candidate);
+      }
+    }
+    if (allowed.isEmpty()) {
+      return day;
+    }
+    return allowed.get((int) Math.floorMod(hash, (long) allowed.size()));
+  }
+
+  /** A Date for the given simulation time, moved by the current encounter's offset. */
+  private static Date shiftedDate(long time) {
+    return new Date(time + TIME_OFFSET.get());
+  }
+
+  private static void exportEncounters(Person person, BundleEntryComponent personEntry,
+      Bundle bundle, long latestTime) {
+    Map<Encounter, Long> offsets = clinicTimeOffsets(person.record.encounters, latestTime);
     for (Encounter encounter : person.record.encounters) {
+      TIME_OFFSET.set(offsets.get(encounter));
       BundleEntryComponent encounterEntry = encounter(person, personEntry, bundle, encounter);
 
       if (shouldExport(Condition.class)) {
@@ -360,39 +503,16 @@ public class FhirR4Ukc {
         }
       }
 
-      if (USE_US_CORE_IG && shouldExport(DiagnosticReport.class)) {
-        String clinicalNoteText = ClinicalNoteExporter.export(person, encounter);
-        boolean lastNote =
-            (encounter == person.record.encounters.get(person.record.encounters.size() - 1));
-        clinicalNote(person, personEntry, bundle, encounterEntry, clinicalNoteText, lastNote);
-      }
+//      if (USE_US_CORE_IG && shouldExport(DiagnosticReport.class)) {
+//        String clinicalNoteText = ClinicalNoteExporter.export(person, encounter);
+//        boolean lastNote =
+//            (encounter == person.record.encounters.get(person.record.encounters.size() - 1));
+//        clinicalNote(person, personEntry, bundle, encounterEntry, clinicalNoteText, lastNote);
+//      }
 
     }
-
-    if (USE_US_CORE_IG && shouldExport(Provenance.class)) {
-      // Add Provenance to the Bundle
-      provenance(bundle, person, stopTime);
-    }
-    return bundle;
   }
 
-  /**
-   * Convert the given Person into a JSON String, containing a FHIR Bundle of the Person and the
-   * associated entries from their health record.
-   *
-   * @param person   Person to generate the FHIR JSON for
-   * @param stopTime Time the simulation ended
-   * @return String containing a JSON representation of a FHIR Bundle containing the Person's health
-   * record
-   */
-  public static String convertToFHIRJson(Person person, long stopTime) {
-    Bundle bundle = convertToFHIR(person, stopTime);
-    Boolean pretty = Config.getAsBoolean("exporter.pretty_print", true);
-    String bundleJson = FHIR_CTX.newJsonParser().setPrettyPrint(pretty)
-        .encodeResourceToString(bundle);
-
-    return bundleJson;
-  }
 
   /**
    * Map the given Person to a FHIR Patient resource, and add it to the given Bundle.
@@ -677,8 +797,8 @@ public class FhirR4Ukc {
     encounterResource.setClass_(classCode);
     encounterResource
         .setPeriod(new Period()
-            .setStart(new Date(encounter.start))
-            .setEnd(new Date(encounter.stop)));
+            .setStart(shiftedDate(encounter.start))
+            .setEnd(shiftedDate(encounter.stop)));
 
     if (encounter.reason != null) {
       encounterResource.addReasonCode().addCoding().setCode(encounter.reason.code)
@@ -913,7 +1033,7 @@ public class FhirR4Ukc {
     conditionResource.setClinicalStatus(status);
 
     conditionResource.setOnset(convertFhirDateTime(condition.start, true));
-    conditionResource.setRecordedDate(new Date(condition.start));
+    conditionResource.setRecordedDate(shiftedDate(condition.start));
 
     if (condition.stop != 0) {
       conditionResource.setAbatement(convertFhirDateTime(condition.stop, true));
@@ -940,7 +1060,7 @@ public class FhirR4Ukc {
       HealthRecord.Allergy allergy) {
 
     AllergyIntolerance allergyResource = new AllergyIntolerance();
-    allergyResource.setRecordedDate(new Date(allergy.start));
+    allergyResource.setRecordedDate(shiftedDate(allergy.start));
 
     CodeableConcept status = new CodeableConcept();
     status.getCodingFirstRep()
@@ -1092,7 +1212,7 @@ public class FhirR4Ukc {
     }
 
     observationResource.setEffective(convertFhirDateTime(observation.start, true));
-    observationResource.setIssued(new Date(observation.start));
+    observationResource.setIssued(shiftedDate(observation.start));
 
 
     Meta meta = new Meta();
@@ -1243,8 +1363,8 @@ public class FhirR4Ukc {
     procedureResource.setCode(procCode);
 
     if (procedure.stop != 0L) {
-      Date startDate = new Date(procedure.start);
-      Date endDate = new Date(procedure.stop);
+      Date startDate = shiftedDate(procedure.start);
+      Date endDate = shiftedDate(procedure.stop);
       procedureResource.setPerformed(new Period().setStart(startDate).setEnd(endDate));
     } else {
       procedureResource.setPerformed(convertFhirDateTime(procedure.start, true));
@@ -1457,6 +1577,14 @@ public class FhirR4Ukc {
     immResource.setStatus(ImmunizationStatus.COMPLETED);
     immResource.setOccurrence(convertFhirDateTime(immunization.start, true));
     immResource.setVaccineCode(mapCodeToCodeableConcept(immunization.codes.get(0), CVX_URI));
+    if (immunization instanceof HealthRecord.Immunization) {
+      Code procedure = ((HealthRecord.Immunization) immunization).immProcedure;
+      if (procedure != null) {
+        immResource.addExtension(new Extension(
+            "https://fhir.hl7.org.uk/StructureDefinition/Extension-UKCore-VaccinationProcedure",
+            mapCodeToCodeableConcept(procedure, SNOMED_URI)));
+      }
+    }
     immResource.setPrimarySource(true);
     immResource.setPatient(new Reference(personEntry.getFullUrl()));
     immResource.setEncounter(new Reference(encounterEntry.getFullUrl()));
@@ -1543,7 +1671,7 @@ public class FhirR4Ukc {
       }
     }
 
-    medicationResource.setAuthoredOn(new Date(medication.start));
+    medicationResource.setAuthoredOn(shiftedDate(medication.start));
     medicationResource.setIntent(MedicationRequestIntent.ORDER);
     org.hl7.fhir.r4.model.Encounter encounterResource =
         (org.hl7.fhir.r4.model.Encounter) encounterEntry.getResource();
@@ -1672,7 +1800,7 @@ public class FhirR4Ukc {
     String system = code.system.equals("SNOMED-CT") ? SNOMED_URI : RXNORM_URI;
 
     medicationResource.setMedication(mapCodeToCodeableConcept(code, system));
-    medicationResource.setEffective(new DateTimeType(new Date(medication.start)));
+    medicationResource.setEffective(new DateTimeType(shiftedDate(medication.start)));
 
     medicationResource.setStatus(MedicationAdministration.MedicationAdministrationStatus.COMPLETED);
 
@@ -1763,7 +1891,7 @@ public class FhirR4Ukc {
     reportResource.setSubject(new Reference(personEntry.getFullUrl()));
     reportResource.setEncounter(new Reference(encounterEntry.getFullUrl()));
     reportResource.setEffective(convertFhirDateTime(report.start, true));
-    reportResource.setIssued(new Date(report.start));
+    reportResource.setIssued(shiftedDate(report.start));
 
     if (shouldExport(org.hl7.fhir.r4.model.Observation.class)) {
       // if observations are not exported, we can't reference them
@@ -1914,10 +2042,10 @@ public class FhirR4Ukc {
     goalStatus.getCodingFirstRep()
         .setSystem("http://terminology.hl7.org/CodeSystem/goal-achievement");
 
-    Period period = new Period().setStart(new Date(carePlan.start));
+    Period period = new Period().setStart(shiftedDate(carePlan.start));
     careplanResource.setPeriod(period);
     if (carePlan.stop != 0L) {
-      period.setEnd(new Date(carePlan.stop));
+      period.setEnd(shiftedDate(carePlan.stop));
       careplanResource.setStatus(CarePlanStatus.COMPLETED);
       activityStatus = CarePlanActivityStatus.COMPLETED;
       goalStatus.getCodingFirstRep().setCode("achieved");
@@ -2044,7 +2172,7 @@ public class FhirR4Ukc {
       goalResource.setDescription(descriptionCodeableConcept);
     }
     goalResource.addTarget().setMeasure(goalResource.getDescription())
-        .setDue(new DateType(new Date(carePlanStart + Utilities.convertTime("days", 30))));
+        .setDue(new DateType(shiftedDate(carePlanStart + Utilities.convertTime("days", 30))));
 
     if (goal.has("addresses")) {
       for (JsonElement reasonElement : goal.get("addresses").getAsJsonArray()) {
@@ -2097,10 +2225,10 @@ public class FhirR4Ukc {
       careTeam.setMeta(meta);
     }
 
-    Period period = new Period().setStart(new Date(carePlan.start));
+    Period period = new Period().setStart(shiftedDate(carePlan.start));
     careTeam.setPeriod(period);
     if (carePlan.stop != 0L) {
-      period.setEnd(new Date(carePlan.stop));
+      period.setEnd(shiftedDate(carePlan.stop));
       careTeam.setStatus(CareTeamStatus.INACTIVE);
     } else {
       careTeam.setStatus(CareTeamStatus.ACTIVE);
@@ -2198,7 +2326,7 @@ public class FhirR4Ukc {
           mapCodeToCodeableConcept(imagingStudy.codes.get(0), SNOMED_URI));
     }
 
-    Date startDate = new Date(imagingStudy.start);
+    Date startDate = shiftedDate(imagingStudy.start);
     imagingStudyResource.setStarted(startDate);
 
     // Convert the series into their FHIR equivalents
@@ -2580,7 +2708,7 @@ public class FhirR4Ukc {
    * @return a DateType or DateTimeType representing the given timestamp
    */
   private static Type convertFhirDateTime(long datetime, boolean time) {
-    Date date = new Date(datetime);
+    Date date = new Date(datetime + TIME_OFFSET.get());
 
     if (time) {
       return new DateTimeType(date);

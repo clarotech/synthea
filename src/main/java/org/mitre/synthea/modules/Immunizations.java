@@ -7,8 +7,10 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.mitre.synthea.helpers.Attributes;
 import org.mitre.synthea.helpers.Attributes.Inventory;
@@ -76,6 +78,11 @@ public class Immunizations {
         HealthRecord.Code immCode = new HealthRecord.Code(code.get("system").toString(),
             code.get("code").toString(), code.get("display").toString());
         entry.codes.add(immCode);
+        Map procedure = (Map) immunizationSchedule.get(immunization).get("procedure");
+        if (procedure != null) {
+          entry.immProcedure = new HealthRecord.Code(procedure.get("system").toString(),
+              procedure.get("code").toString(), procedure.get("display").toString());
+        }
         entry.series = series;
       }
     }
@@ -167,7 +174,8 @@ public class Immunizations {
   @SuppressWarnings("rawtypes")
   public static Collection<Code> getAllCodes() {
     List<Map> rawCodes = (List<Map>) immunizationSchedule.values()
-        .stream().map(m -> (Map)m.get("code")).collect(Collectors.toList());
+        .stream().flatMap(m -> Stream.of((Map) m.get("code"), (Map) m.get("procedure")))
+        .filter(Objects::nonNull).collect(Collectors.toList());
 
     List<Code> convertedCodes = new ArrayList<Code>(rawCodes.size());
 
