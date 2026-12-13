@@ -20,7 +20,9 @@ run_synthea -p 10 -s 42            # Windows: run.bat / .\gradlew.bat run --args
 `validate_ukcore.bat` / `validate_ukcore.sh` run the HL7 FHIR Validator over
 `output/fhir-ukc` against `fhir.r4.ukcore.stu2#2.0.1` and write
 `output/validation/ukcore-report.html`. `--no-tx` skips terminology checks. Exit code 1
-means validation errors. See the README for options. The validator's argument file is
+means validation errors. See the README for options. Messages listed in
+`validate_ukcore_advisor.txt` (the validator's `-advisor-file` format) are hidden; `--no-advisor`
+shows everything. The validator's argument file is
 a Java `@file`, where `#` starts a comment, so every value in it must be quoted.
 
 ## UK data generator scripts (`scripts/uk/`)

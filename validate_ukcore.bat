@@ -18,6 +18,8 @@ set "REPORT_DIR=%ROOT%output\validation"
 set "TX="
 set "SCT=uk"
 set "UPDATE=0"
+set "ADVISOR="
+if exist "%ROOT%validate_ukcore_advisor.txt" set "ADVISOR=%ROOT%validate_ukcore_advisor.txt"
 if not defined VALIDATOR_JAR set "VALIDATOR_JAR=%ROOT%lib\validator\validator_cli.jar"
 if not defined VALIDATOR_JAVA_OPTS set "VALIDATOR_JAVA_OPTS=-Xmx4g"
 set "VALIDATOR_URL=https://github.com/hapifhir/org.hl7.fhir.core/releases/latest/download/validator_cli.jar"
@@ -64,6 +66,18 @@ if /i "%~1"=="--report-dir" (
   shift
   goto :parse
 )
+if /i "%~1"=="--advisor" (
+  if "%~2"=="" goto :missing_value
+  set "ADVISOR=%~f2"
+  shift
+  shift
+  goto :parse
+)
+if /i "%~1"=="--no-advisor" (
+  set "ADVISOR="
+  shift
+  goto :parse
+)
 set "ARG=%~1"
 if "%ARG:~0,1%"=="-" (
   echo ERROR: unknown option %1. Run "%~nx0 --help" for usage.
@@ -83,6 +97,10 @@ if errorlevel 1 (
 if not exist "%INPUT%\" (
   echo ERROR: folder not found: %INPUT%
   echo Generate some patients first, e.g. run.bat -p 10
+  exit /b 2
+)
+if defined ADVISOR if not exist "%ADVISOR%" (
+  echo ERROR: advisor file not found: %ADVISOR%
   exit /b 2
 )
 
@@ -133,6 +151,11 @@ if /i "%TX%"=="n/a" (
   >> "%ARGS%" echo -sct
   >> "%ARGS%" echo "%SCT%"
 )
+if defined ADVISOR call :fwd "%ADVISOR%" ADVISOR_FWD
+if defined ADVISOR (
+  >> "%ARGS%" echo -advisor-file
+  >> "%ARGS%" echo "%ADVISOR_FWD%"
+)
 
 @rem Pass the validator each folder that holds .json files, not each file. It
 @rem reads all the files in a folder itself (but not its subfolders). Writing file
@@ -154,6 +177,11 @@ if /i "%TX%"=="n/a" (
   echo   terminology checks: off
 ) else (
   echo   terminology checks: on, SNOMED CT edition %SCT%
+)
+if defined ADVISOR (
+  echo   hiding the messages listed in %ADVISOR%
+) else (
+  echo   showing all messages
 )
 echo.
 
@@ -229,6 +257,9 @@ echo                       Default: fhir.r4.ukcore.stu2#2.0.1
 echo   --tx URL            Terminology server. Default: the validator's own (tx.fhir.org)
 echo   --sct EDITION       SNOMED CT edition for terminology checks. Default: uk
 echo   --report-dir DIR    Where to write the reports. Default: output\validation
+echo   --advisor FILE      Validator advisor file listing messages to hide.
+echo                       Default: validate_ukcore_advisor.txt, if present
+echo   --no-advisor        Don't hide any messages
 echo   --update            Download the latest validator again
 echo   -h, --help          Show this help
 echo.

@@ -119,6 +119,12 @@ validate_ukcore.bat --help        # all options
 - Reports go to `output/validation/`: `ukcore-report.html` to read, and
   `ukcore-results.json` (OperationOutcomes) for tools. `run.bat` deletes them with the
   rest of `output/`, so use `--report-dir` to keep them.
+- Messages listed in `validate_ukcore_advisor.txt` are hidden. It currently hides the
+  "CodeSystem could not be found" warnings for dm+d vaccine codes and language codes,
+  which the validator can't check, and the `dom-6` "should have narrative" best-practice
+  warning, because Synthea doesn't generate narrative. Add a line to hide another message
+  (the file explains the format), use `--advisor FILE` for a different file, or
+  `--no-advisor` to see everything.
 - Exit code 0 means no errors (warnings and hints are allowed), 1 means validation
   errors, 2 means a setup problem such as no Java or no network. You can use this in CI.
 

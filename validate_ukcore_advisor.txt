@@ -1,0 +1,30 @@
+# Validation messages that validate_ukcore.bat and validate_ukcore.sh hide.
+# Use --no-advisor to see everything, or --advisor FILE to use another file.
+#
+# Format (the HL7 FHIR Validator's -advisor-file .txt format):
+#   - MESSAGE_ID          hide this message everywhere
+#   - MESSAGE_ID@path     hide it only at this path; "*" matches one path segment,
+#                         and a trailing ".*" also matches everything below
+#   - MESSAGE_ID@^regex   hide it where the path matches the regular expression
+# A message ID ending in "*" matches by prefix, and IDs ignore case. Hidden messages
+# are dropped whatever their severity. To see message IDs, run validator_cli.jar
+# with -show-message-ids; the ID is shown in {...} after each message.
+
+# dm+d (https://dmd.nhs.uk) isn't available to the validator, so every vaccine code
+# gets "A definition for CodeSystem 'https://dmd.nhs.uk' could not be found". All
+# vaccine codes are dm+d, so this hides that warning on Immunization.vaccineCode only;
+# unknown code systems anywhere else are still reported.
+- UNKNOWN_CODESYSTEM@^.*\.vaccineCode\.coding.*
+
+# Language codes (urn:ietf:bcp:47) can't be checked without a terminology server, so
+# every Patient.communication.language gets two warnings: "A definition for CodeSystem
+# 'urn:ietf:bcp:47' could not be found" (UNKNOWN_CODESYSTEM) and "... version 'null'
+# could not be found ... Valid versions: 2.0.1" (UNKNOWN_CODESYSTEM_VERSION). The
+# trailing * matches both IDs. Rules match the message's path, not its text, so this
+# hides them on communication.language only.
+- UNKNOWN_CODESYSTEM*@^.*\.communication\[\d+\]\.language\.coding.*
+
+# Synthea doesn't generate narrative (Resource.text), so every resource fails the
+# best-practice constraint dom-6 "A resource should have narrative for robust
+# management". Invariant failures use the constraint's URL as their message ID.
+- http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6

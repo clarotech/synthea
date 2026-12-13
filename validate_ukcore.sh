@@ -18,6 +18,8 @@ REPORT_DIR="$ROOT/output/validation"
 TX=""
 SCT="uk"
 UPDATE=0
+ADVISOR=""
+if [ -f "$ROOT/validate_ukcore_advisor.txt" ]; then ADVISOR="$ROOT/validate_ukcore_advisor.txt"; fi
 VALIDATOR_JAR="${VALIDATOR_JAR:-$ROOT/lib/validator/validator_cli.jar}"
 VALIDATOR_JAVA_OPTS="${VALIDATOR_JAVA_OPTS:--Xmx4g}"
 VALIDATOR_URL="https://github.com/hapifhir/org.hl7.fhir.core/releases/latest/download/validator_cli.jar"
@@ -39,6 +41,9 @@ Options:
   --tx URL            Terminology server. Default: the validator's own (tx.fhir.org)
   --sct EDITION       SNOMED CT edition for terminology checks. Default: uk
   --report-dir DIR    Where to write the reports. Default: output/validation
+  --advisor FILE      Validator advisor file listing messages to hide.
+                      Default: validate_ukcore_advisor.txt, if present
+  --no-advisor        Don't hide any messages
   --update            Download the latest validator again
   -h, --help          Show this help
 
@@ -69,6 +74,8 @@ while [ $# -gt 0 ]; do
     --tx) need_value "$@"; TX="$2"; shift 2 ;;
     --sct) need_value "$@"; SCT="$2"; shift 2 ;;
     --report-dir) need_value "$@"; REPORT_DIR="$2"; shift 2 ;;
+    --advisor) need_value "$@"; ADVISOR="$2"; shift 2 ;;
+    --no-advisor) ADVISOR=""; shift ;;
     -*) fail "unknown option $1. Run '$(basename "$0") --help' for usage." ;;
     *) INPUT="$1"; shift ;;
   esac
@@ -78,6 +85,10 @@ done
 command -v java >/dev/null 2>&1 || fail "java was not found on the PATH. Install Java 11 or newer."
 [ -d "$INPUT" ] || fail "folder not found: $INPUT
 Generate some patients first, e.g. ./run_synthea -p 10"
+if [ -n "$ADVISOR" ]; then
+  [ -f "$ADVISOR" ] || fail "advisor file not found: $ADVISOR"
+  ADVISOR="$(cd "$(dirname "$ADVISOR")" && pwd)/$(basename "$ADVISOR")"
+fi
 
 # ---- Download the validator if needed -------------------------------------
 if [ "$UPDATE" = 1 ]; then rm -f "$VALIDATOR_JAR"; fi
@@ -121,6 +132,7 @@ quote() { local s="${1//\\/\\\\}"; s="${s//\"/\\\"}"; printf '"%s"\n' "$s"; }
     if [ -n "$TX" ]; then echo "-tx"; quote "$TX"; fi
     echo "-sct"; quote "$SCT"
   fi
+  if [ -n "$ADVISOR" ]; then echo "-advisor-file"; quote "$ADVISOR"; fi
 } > "$ARGS"
 
 FILES=0
@@ -137,6 +149,11 @@ if [ "$TX" = "n/a" ]; then
   echo "  terminology checks: off"
 else
   echo "  terminology checks: on, SNOMED CT edition $SCT"
+fi
+if [ -n "$ADVISOR" ]; then
+  echo "  hiding the messages listed in $ADVISOR"
+else
+  echo "  showing all messages"
 fi
 echo
 
