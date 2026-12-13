@@ -1585,6 +1585,10 @@ public class FhirR4Ukc {
             mapCodeToCodeableConcept(procedure, SNOMED_URI)));
       }
     }
+    String lotNumber = lotNumber(immunization.uuid);
+    if (lotNumber != null) {
+      immResource.setLotNumber(lotNumber);
+    }
     immResource.setPrimarySource(true);
     immResource.setPatient(new Reference(personEntry.getFullUrl()));
     immResource.setEncounter(new Reference(encounterEntry.getFullUrl()));
@@ -1597,6 +1601,34 @@ public class FhirR4Ukc {
     immunization.fullUrl = immunizationEntry.getFullUrl();
 
     return immunizationEntry;
+  }
+
+  private static final String LOT_NUMBER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  /** Share of immunisations that have a lot number recorded. */
+  private static final double LOT_NUMBER_PROBABILITY = 0.7;
+
+  /**
+   * A synthetic vaccine lot number in the format xxx-xxxx-x, where each x is a random upper-case
+   * letter or digit, for 70% of immunisations; null for the rest. It is seeded from the
+   * immunisation's UUID, so the same seed always gives the same lot numbers, and generating it
+   * doesn't change the simulation's random numbers.
+   *
+   * @param uuid the immunisation's UUID
+   * @return the lot number, or null if none is recorded
+   */
+  static String lotNumber(UUID uuid) {
+    Random random = new Random(uuid.getMostSignificantBits() ^ uuid.getLeastSignificantBits());
+    if (random.nextDouble() >= LOT_NUMBER_PROBABILITY) {
+      return null;
+    }
+    StringBuilder lot = new StringBuilder(10);
+    for (int i = 0; i < 8; i++) {
+      if (i == 3 || i == 7) {
+        lot.append('-');
+      }
+      lot.append(LOT_NUMBER_CHARS.charAt(random.nextInt(LOT_NUMBER_CHARS.length())));
+    }
+    return lot.toString();
   }
 
   /**
